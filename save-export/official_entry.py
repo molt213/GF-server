@@ -5,7 +5,7 @@
   2. 你启动游戏、正常登录 —— 代理截下 getUidPC 的 openid/sid/ticket
   3. 立刻恢复 hosts、关代理；用凭据换 uid/sign
   4. 拉 Index/index 全量（官方 83 键）
-  5. 补私服专有的 32 键 → 转成私服 l1
+  5. 补私服专有的 34 键 → 转成私服 l1
   6. 打包成 save-<uid>-<日期>.gfsave.zip
 
 全程只读：不调任何写接口，不改游戏文件。
@@ -187,13 +187,16 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
 
         # 官方 83 键之外、私服 l1 需要的补充数据（家具/前线/灰域探查）。
         # 这些只有单独的业务接口才返回，Index/index 里没有；
-        # 拉到就用官方真实值覆盖模板默认值。
-        extra = official.pull_extra(session, gateway_ip)
+        # 拉到就用官方真实值覆盖模板默认值。拉不到的逐条告警 —— 静默跳过
+        # 会让用户以为数据是全的。
+        extra, extra_failed = official.pull_extra(session, gateway_ip)
         if extra:
             print("      补充数据：%d 个接口（%s）"
                   % (len(extra), ", ".join(sorted(extra))))
         else:
             print("      补充数据：一个都没拉到（用模板默认值）")
+        for route, reason in extra_failed:
+            print("      [warn] %s 拉取失败：%s" % (route, reason))
 
         print()
         print("[4/4] 转换并打包…")
@@ -223,7 +226,18 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
             brief = json.dumps(l1.get(key), ensure_ascii=False)
             print("        %-30s %s"
                   % (key, brief if len(brief) <= 46 else brief[:46] + "…"))
-        out = _build_pack(out_dir, l1, mail, session["uid"], friends)
+
+        # 统一清洗：抹掉导出者自己的进度/实例 id/凭据。位置必须在
+        # merge_extra / derive_local 之后（否则刚洗干净的键又被写回），
+        # 在 normalize / validate 之前（打包内部才跑这两步）。
+        sanitized = official.sanitize_for_export(l1)
+        if sanitized:
+            print("[sanitize] 清空 %d 键：%s"
+                  % (len(sanitized), ", ".join(sanitized)))
+        else:
+            print("[sanitize] 无需清洗（模板已是中性值）")
+        out = _build_pack(out_dir, l1, mail, session["uid"], friends,
+                          extra_failed=extra_failed)
         ok = True
     except PackError:
         raise
@@ -315,7 +329,7 @@ def _fix_hosts() -> int:
 
 
 def _build_pack(out_dir: Path, l1: dict, mail, fallback_uid: str,
-                friends=None) -> Path:
+                friends=None, extra_failed=None) -> Path:
     """把合并后的 l1（和可选邮件/好友）打成 gfsave.zip。"""
     tmp = Path(tempfile.mkdtemp(prefix="gfsave-official-"))
     try:
@@ -324,11 +338,18 @@ def _build_pack(out_dir: Path, l1: dict, mail, fallback_uid: str,
         uid = str((l1.get("user_info") or {}).get("id") or fallback_uid)
         out = _unique(out_dir / ("save-%s-%s.gfsave.zip"
                                  % (uid, time.strftime("%Y%m%d"))))
-        from savepack import cli
-        rc = cli.main(["pack", "--from", "local",
-                       "--server", str(srv), "--out", str(out)])
-        if rc != 0:
-            raise PackError("打包失败（退出码 %d）" % rc)
+        from savepack import packer
+        meta = packer.build_pack(str(srv), str(out), "local",
+                                 extra_failed=extra_failed)
+        print("      打包：来源=%s uid=%s 文件=%d 字节=%d"
+              % (meta["source"], meta["uid"], meta["file_count"],
+                 meta["total_bytes"]))
+        for rel, info in sorted(meta["files"].items()):
+            print("        %-46s %6s 条 %9d B  %s"
+                  % (rel, info["count"] if info["count"] is not None else "-",
+                     info["bytes"], info["origin"]))
+        for w in meta["validate"]["warnings"]:
+            print("      [warn] %s" % w)
         return out
     finally:
         import shutil

@@ -60,7 +60,8 @@ def _read_friends(server_dir) -> bytes:
 
 # ---------------------------------------------------------------- 打包
 def build_pack(server_dir, out_zip, source, *, capture=None, snapshot=None,
-               with_friends=False, live_collector=None) -> dict:
+               with_friends=False, live_collector=None,
+               extra_failed=None) -> dict:
     """造一个存档包，返回 meta dict。source ∈ local | snapshot | local+b。"""
     if source not in ("local", "snapshot", "local+b"):
         raise PackError("未知来源：%r" % source)
@@ -73,6 +74,9 @@ def build_pack(server_dir, out_zip, source, *, capture=None, snapshot=None,
     origins = {rel: ("normalize" if rel in changed else "copy") for rel in files}
 
     b_info = {"used": False, "b_uid": None, "applied": [], "endpoints": []}
+    if extra_failed is not None:
+        # 官方补充接口拉取失败留痕（official_entry 传入）。只加这一个字段。
+        b_info["extra_failed"] = list(extra_failed)
     if source == "snapshot":
         snap_path = snapshot or (srv / "samples" / "samples.json")
         b = snapshot_mod.load_snapshot(snap_path)

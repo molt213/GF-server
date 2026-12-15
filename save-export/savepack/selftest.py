@@ -640,12 +640,144 @@ def s14(ctx: Ctx):
             % (len(got), got[0]["uid"], got[1]["max_dorm"]))
 
 
-@step("S15 官方补充键：同名同构才覆盖，其余不动")
+# 模板必须是**中性**的：34 键齐全、键名一个不差、类型正确、值全空。
+# 早期模板是私服 l1（uid=1000001）的切片，17 个键带着导出者的进度；
+# 这份表就是「模板被重新污染」的哨兵 —— 谁把真实数据塞回去，这里立刻红。
+TEMPLATE_KEY_TYPES = {
+    "_build_pending": dict,
+    "_equip_build_pending": dict,
+    "_fairy_build_pending": dict,
+    "battle_exp_log": dict,
+    "battlepass_pt_base": dict,
+    "battlepass_pt_item": dict,
+    "battlepass_with_user": list,
+    "blackcard_granted": int,
+    "chess_gasha_acquired": list,
+    "chess_team": dict,
+    "chess_ticket_daily": dict,
+    "coffeeshop_unlocked": dict,
+    "daily_cycle": dict,
+    "daily_event_state": dict,
+    "daily_exmission_log": list,
+    "daily_first_clear": dict,
+    "daily_map_route_with_user_info": dict,
+    "daily_map_with_user_info": list,
+    "daily_point_claimed": dict,
+    "dorm_build_coin": dict,
+    "dorm_build_coin_current_room": str,
+    "dorm_spare_info": dict,
+    "equip_preset_info": list,
+    "event_prize_got": dict,
+    "event_score_prize_got": dict,
+    "friend_with_user_info": list,
+    "furniture_id_seq": int,
+    "furniture_with_user_info": list,
+    "quest_progress": dict,
+    "sangvis_duplicate_win": dict,
+    "sangvis_exchange_with_user": dict,
+    "sangvis_gasha_with_user": dict,
+    "sangvis_preset_info": list,
+    "squad_skill_slot": dict,
+}
+
+# 唯一允许非空的模板值：默认宿舍房号。
+TEMPLATE_ALLOWED_NONEMPTY = {"dorm_build_coin_current_room": "1"}
+
+
+def assert_template_neutral(tpl: dict, where: str = "模板") -> None:
+    """锁住「模板是中性空模板」这个结果（不是锁旧数值）。
+
+    34 键一个不能少、不能多、类型不能漂；除了默认宿舍房号，值必须为空
+    结构。家具两键留空是**有意的**：sanitize_for_export 会按目标号自己的
+    furniture_collect_info 重建，模板不该预置任何人的家具。
+    """
+    assert isinstance(tpl, dict), "%s 不是对象：%r" % (where, type(tpl))
+    missing = sorted(set(TEMPLATE_KEY_TYPES) - set(tpl))
+    extra = sorted(set(tpl) - set(TEMPLATE_KEY_TYPES))
+    assert not missing, "%s 缺键：%s" % (where, missing)
+    assert not extra, "%s 多了非约定键：%s" % (where, extra)
+    assert len(tpl) == 34, "%s 应为 34 键，实际 %d" % (where, len(tpl))
+    for key, want in sorted(TEMPLATE_KEY_TYPES.items()):
+        got = tpl[key]
+        assert type(got) is want, \
+            "%s.%s 类型应为 %s，实际 %s" % (where, key, want.__name__,
+                                          type(got).__name__)
+        if key in TEMPLATE_ALLOWED_NONEMPTY:
+            continue
+        assert not got, \
+            "%s.%s 必须为空（实际 %s）—— 模板不许带任何人的进度" % (
+                where, key, got if not isinstance(got, (list, dict))
+                else "%s %d 项" % (type(got).__name__, len(got)))
+    assert tpl["dorm_build_coin_current_room"] == "1", \
+        "默认宿舍房号应为 '1'，实际 %r" % (tpl["dorm_build_coin_current_room"],)
+
+
+def assert_baseline_neutral(base: dict, where: str = "official_baseline") -> None:
+    """锁住「83 键基线不带任何人的数据」。
+
+    两道判据：
+      1. 所有标量都必须是空值（"" / 0 / 0.0 / False / None）；
+      2. 键名**全是数字**的字典，键必须是 "1".."N" 连续序号。
+
+    第 2 条是因为基线曾把导出者的实例 id 留在键名里：值置空后按值扫不出来，
+    但 `equip_with_user_info` 的 542 个键、`fairy_with_user_info` 37 个、
+    `squad_with_user_info` 11 个、`vehicle_component_with_user_info` 330 个
+    全是导出者拥有的实例 id（与旧包重合 540/36/11/330）。validate_l1 只用
+    基线做顶层键存在性与标量类型漂移检查，从不读嵌套字典键名，所以改成
+    序号占位对校验零影响。
+    """
+    assert isinstance(base, dict), "%s 顶层不是对象" % where
+    assert len(base) == 83, "%s 应为 83 键，实际 %d" % (where, len(base))
+
+    def walk(v, path):
+        if isinstance(v, dict):
+            ks = list(v)
+            if ks and all(str(k).lstrip("-").isdigit() for k in ks):
+                want = [str(i + 1) for i in range(len(ks))]
+                assert ks == want, \
+                    "%s %s 的键不是 1..N 序号（疑似实例 id 残留）：%s" % (
+                        where, path or "/", ks[:6])
+            for k, x in v.items():
+                walk(x, path + "/" + str(k))
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(x, "%s[%d]" % (path, i))
+        else:
+            assert v in ("", 0, 0.0, False, None), \
+                "%s %s 有非空标量 %r —— 基线不许带任何人的数据" % (
+                    where, path or "/", v)
+
+    walk(base, "")
+
+
+@step("S15 模板中性 + 官方补充键：同名同构才覆盖，其余不动")
 def s15(ctx: Ctx):
-    from savepack import official
+    from savepack import official, validate
 
     l1 = official.load_template()
-    assert len(l1["furniture_with_user_info"]) == 3205
+    assert_template_neutral(l1, "official_template.json")
+    assert l1["furniture_with_user_info"] == [], \
+        "模板家具必须为空，实际 %d 行" % len(l1["furniture_with_user_info"])
+    assert l1["furniture_id_seq"] == 0, l1["furniture_id_seq"]
+    # 模板文件里不许留导出者的任何痕迹
+    raw = official.template_path().read_text(encoding="utf-8")
+    for trace in ("1000001", "2184747", "loc_openid", "复核",
+                  "419284751", "11808446", "equip1"):
+        assert trace not in raw, "模板里残留导出者痕迹：%r" % trace
+
+    # 同一批内置数据里的 83 键基线也必须中性：值全空、数字键是 1..N 序号。
+    # 基线曾把导出者的 920 个实例 id 留在 equip/fairy/squad/vehicle_component
+    # 四个字典的**键名**里（值早已置空，所以按值扫不出来）。validate_l1 只读
+    # 顶层键与标量类型、从不读嵌套字典键名，序号占位对校验零影响。
+    bl_path = official.bundle_dir() / "official_baseline.json"
+    bl_raw = bl_path.read_text(encoding="utf-8")
+    bl = json.loads(bl_raw)
+    routes = list(bl.get("responses") or {})
+    assert routes == [validate.INDEX_ROUTE], routes
+    assert_baseline_neutral(bl["responses"][routes[0]], bl_path.name)
+    for trace in ("2184747", "650677", "水木艚泥", "SGWL", "loc_openid",
+                  "48153962", "760324", "36860", "16174", "419284751"):
+        assert trace not in bl_raw, "基线里残留账号标识：%r" % trace
 
     fake_furn = [{"dorm": "1", "furniture_id": "9001", "id": "1",
                   "x": 3, "y": 4}]
@@ -674,16 +806,20 @@ def s15(ctx: Ctx):
     for bad in ("info", "chess_info", "team_list"):
         assert bad not in l1, "%s 不该被塞进 l1" % bad
 
-    # 一条都没拉到 → 模板原样保留
+    # 一条都没拉到 → 模板原样保留（空表仍是空表，不补任何人的家具）
     l2 = official.load_template()
     assert official.merge_extra(l2, {}) == []
-    assert len(l2["furniture_with_user_info"]) == 3205
+    assert l2["furniture_with_user_info"] == [], \
+        "空响应后家具不该变非空：%d 行" % len(l2["furniture_with_user_info"])
+    assert l2["furniture_id_seq"] == 0, l2["furniture_id_seq"]
 
     # 官方回空表 → 不覆盖（否则宿舍会被清空）
     l3 = official.load_template()
     assert official.merge_extra(
         l3, {"Friend/dormInfo": {"furniture_with_user_info": []}}) == []
-    assert len(l3["furniture_with_user_info"]) == 3205
+    assert l3["furniture_with_user_info"] == [], \
+        "空表响应后家具不该变非空：%d 行" % len(l3["furniture_with_user_info"])
+    assert l3["furniture_id_seq"] == 0, l3["furniture_id_seq"]
 
     # to_private 必须把黑卡赠送标记清零，否则导入后新号拿不到首登黑卡
     l4 = official.to_private({"user_info": {"id": "1"}},
@@ -790,6 +926,263 @@ def s17(ctx: Ctx):
     diag = live.diagnose_text(live.scan_capture(empty))
     assert "一个包都没抓到" in diag and "加速器" in diag, diag
     return "M4/iOS/渠道服白名单 + Host 自动识别 + 空包提示"
+
+
+@step("S18 sanitize_for_export：家具重建 / 空态类型 / 灰域 / 凭据")
+def s18(ctx: Ctx):
+    import copy
+    from savepack import official
+
+    # 造一个「导出者自己的」l1：5 行真实收藏 + 3205 行假家具 + 预设实例 id
+    # + 灰域/战令/兵棋/宿舍/咖啡店进度 + 凭据样式字段。
+    # 凭据用合成值，不写真实账号的字面量。
+    collect = [{"furniture_id": str(100 + i)} for i in range(5)]
+    l1 = copy.deepcopy(official.load_template())
+    l1["furniture_collect_info"] = collect
+    l1["furniture_with_user_info"] = [
+        {"dorm": "1", "furniture_id": str(9000 + i), "id": str(i + 1),
+         "x": i, "y": i} for i in range(3205)]
+    l1["furniture_id_seq"] = 3791
+    l1["equip_preset_info"] = [{"name": "p1", "gun_with_user_id": 419284751,
+                                "equips": {"equip1": 122807406,
+                                           "equip2": 0, "equip3": 0}}]
+    l1["sangvis_preset_info"] = [
+        {"sangvis": {"1": {"sangvis_with_user_id": 11808446}}}]
+    l1["squad_skill_slot"] = {"1": {"slot": "1", "id": "419284751"}}
+    l1["daily_cycle"] = {"1": {"cycle_id": "1", "start_time": "1793000000"}}
+    l1["daily_map_with_user_info"] = [{"map_id": "1"}, {"map_id": "2"}]
+    l1["daily_status_with_user_info"] = {"1": {"status": 3}}
+    l1["daily_map_route_with_user_info"] = {"1": {"1": [0, 0]}}
+    l1["daily_point_claimed"] = {"1": 1}
+    l1["daily_first_clear"] = {"1": 1}
+    l1["daily_exmission_log"] = [{"id": "1"}]
+    l1["daily_event_state"] = {"1": 1}
+    l1["battlepass_with_user"] = [{"battlepass_id": "1", "user_id": "9900001"}]
+    l1["battlepass_pt_item"] = {"1": {"pt": "10"}}
+    l1["battlepass_pt_base"] = {"1": {"pt": "10"}}
+    l1["chess_team"] = {"0": [{"gun_id": 1}]}
+    l1["chess_gasha_acquired"] = [1, 18, 19]
+    l1["chess_ticket_daily"] = {"num": "7", "time": "1794000000"}
+    l1["dorm_spare_info"] = {"101": {"dorm_spare_id": "101",
+                                     "dorm_name": "复核房A"}}
+    l1["dorm_build_coin"] = {"1": "10"}
+    l1["dorm_build_coin_current_room"] = "7"
+    l1["coffeeshop_unlocked"] = {"comic": {"1": 1}}
+    l1["blackcard_granted"] = 1
+    # 账号级活动/收归进度（2026-11-18 独立复核揪出的 4 键）：从官方账号
+    # 导出时它们恒空，但只要导出源是私服包，导出者的领奖/抽卡状态就会
+    # 原样落到导入者身上 —— 这里造脏值锁住清洗。
+    l1["event_prize_got"] = {"90001": [40593, 40594]}
+    l1["event_score_prize_got"] = {"-90001:t60": 1}
+    l1["sangvis_exchange_with_user"] = {
+        "2289": {"count": 2, "end_time": "2026-10-29 10:00:00"}}
+    l1["sangvis_gasha_with_user"] = {
+        "0": {"area": ["3004"], "content": {"1001": 1}}}
+    # 私服账本键（2026-12-15 补齐到模板 34 键）：导出时同样必须清空。
+    l1["quest_progress"] = {
+        "day": 1797350400, "week": 1797782400,
+        "daily": {"heart_collect": 5}, "weekly": {"win_normal": 16},
+        "weekly_accum": 55}
+    l1["battle_exp_log"] = {"7:1:1:t1": {"free": 80, "user": 160}}
+    l1["user_info"] = {
+        "id": "9900001", "name": "指挥官S18",
+        "open_id": "loc_openid_9999999",
+        "sign": "0" * 32,
+        "app_guard_id": "s" * 59,
+    }
+    before_keys = set(l1)
+
+    applied = official.sanitize_for_export(l1)
+
+    # 1) 家具：**不清** —— 每一件实例与摆放原样保留，只校准 seq。
+    #    collect 是「种类图鉴」（每种 1 行），with_user_info 是「每一件」
+    #    （同款可多件 + dorm/x/y），拿前者重建会把 3205 件砍成 5 件。
+    furn = l1["furniture_with_user_info"]
+    assert isinstance(furn, list) and len(furn) == 3205, \
+        "家具应原样保留 3205 行，实际 %r" % (
+            len(furn) if isinstance(furn, list) else furn)
+    for i, row in enumerate(furn):
+        assert row == {"dorm": "1", "furniture_id": str(9000 + i),
+                       "id": str(i + 1), "x": i, "y": i}, row
+    assert l1["furniture_id_seq"] == 3791, \
+        "seq 应为 max(源 3791, max(id) 3205) = 3791，实际 %r" % (
+            l1["furniture_id_seq"],)
+
+    # 2) 空态类型（服务端按类型读，类型错了会 500）
+    for key, want in (("dorm_build_coin", dict),
+                      ("battlepass_with_user", list),
+                      ("battlepass_pt_base", dict)):
+        assert type(l1[key]) is want, \
+            "%s 必须是 %s，实际 %s" % (key, want.__name__,
+                                      type(l1[key]).__name__)
+        assert not l1[key], "%s 应为空，实际 %r" % (key, l1[key])
+
+    # 3) 预设 / 技能槽 / 灰域 8 键 / 战令 / 兵棋 / 宿舍 / 咖啡店 / 黑卡
+    expect_empty = {
+        "equip_preset_info": [], "sangvis_preset_info": [],
+        "squad_skill_slot": {},
+        "daily_cycle": {}, "daily_map_with_user_info": [],
+        "daily_status_with_user_info": {}, "daily_map_route_with_user_info": {},
+        "daily_point_claimed": {}, "daily_first_clear": {},
+        "daily_exmission_log": [], "daily_event_state": {},
+        "battlepass_pt_item": {}, "chess_team": {}, "chess_gasha_acquired": [],
+        "chess_ticket_daily": {}, "dorm_spare_info": {}, "coffeeshop_unlocked": {},
+        "blackcard_granted": 0,
+        # 活动/收归进度：清空 = 目标号全部未领 / 未兑换 / 池子重抽
+        "event_prize_got": {}, "event_score_prize_got": {},
+        "sangvis_exchange_with_user": {}, "sangvis_gasha_with_user": {},
+        # 私服账本键：清空 = 目标号任务进度归零 / 无经验幂等标记
+        "quest_progress": {}, "battle_exp_log": {},
+    }
+    for key, want in expect_empty.items():
+        assert l1[key] == want, "%s 应为 %r，实际 %r" % (key, want, l1[key])
+    assert l1["dorm_build_coin_current_room"] == "1", \
+        l1["dorm_build_coin_current_room"]
+
+    # 4) 凭据三键置空；id / name 原样保留
+    ui = l1["user_info"]
+    for key in ("open_id", "sign", "app_guard_id"):
+        assert ui[key] == "", "user_info.%s 应置空，实际 %r" % (key, ui[key])
+    assert ui["id"] == "9900001" and ui["name"] == "指挥官S18", \
+        "id/name 不许改：%r" % ({k: ui[k] for k in ("id", "name")},)
+
+    # 5) 键名一个都不能删；34 键类型仍然正确。家具两键此处非空是**对的**，
+    #    所以不能直接套 assert_template_neutral —— 那是模板的判据。
+    assert set(l1) == before_keys, \
+        "sanitize 删/加了键：%s" % sorted(set(l1) ^ before_keys)
+    missing = sorted(set(TEMPLATE_KEY_TYPES) - set(l1))
+    assert not missing, "sanitize 后丢了模板键：%s" % missing
+    for key, want in sorted(TEMPLATE_KEY_TYPES.items()):
+        assert type(l1[key]) is want, \
+            "sanitize 后 %s 类型应为 %s，实际 %s" % (
+                key, want.__name__, type(l1[key]).__name__)
+
+    # 6) 幂等：再洗一次什么都不该变
+    again = official.sanitize_for_export(copy.deepcopy(l1))
+    assert again == [], "sanitize 不幂等：%r" % (again,)
+
+    # 7) 类型不对就地改正并留痕（dorm_build_coin 给成 list）
+    l1b = copy.deepcopy(official.load_template())
+    l1b["dorm_build_coin"] = []
+    notes = official.sanitize_for_export(l1b)
+    assert type(l1b["dorm_build_coin"]) is dict and l1b["dorm_build_coin"] == {}, \
+        "类型改正失败：%r" % (l1b["dorm_build_coin"],)
+    assert any("dorm_build_coin" in n and "类型改正" in n for n in notes), notes
+
+    # 8) 源家具为空时的两种兜底：
+    #    8a) collect 也为空 → 允许留空，服务端按新号初始化
+    l1c = copy.deepcopy(official.load_template())
+    l1c["furniture_collect_info"] = []
+    official.sanitize_for_export(l1c)
+    assert l1c["furniture_with_user_info"] == [], l1c["furniture_with_user_info"]
+    assert l1c["furniture_id_seq"] == 0, l1c["furniture_id_seq"]
+
+    #    8b) collect 非空但家具为空 → 按 collect 每种一行兜底（收纳库口径），
+    #        否则服务端 _ensure_furniture 会生成 2544 行默认家具
+    l1d = copy.deepcopy(official.load_template())
+    l1d["furniture_collect_info"] = [{"furniture_id": str(200 + i)}
+                                     for i in range(3)]
+    official.sanitize_for_export(l1d)
+    rows = l1d["furniture_with_user_info"]
+    assert len(rows) == 3, rows
+    assert all(r["dorm"] == "0" and r["x"] == -1 and r["y"] == -1 for r in rows), rows
+    assert l1d["furniture_id_seq"] == 3, l1d["furniture_id_seq"]
+
+    return ("家具 3205 件原样保留（seq 3791 不变），%d 键已洗，"
+            "类型/幂等/两种空家具兜底全过" % len(applied))
+
+
+@step("S19 audit_pack 双向：脏包有发现，净包 0 high")
+def s19(ctx: Ctx):
+    import copy
+    from savepack import audit_pack, official
+
+    # 脏包：优先用仓库里那份真实导出包（导出者自己的号）；
+    # 没有就退回用 server 里的真实 l1 现造，保证这条用例永远能跑。
+    real = HERE.parent.parent / "save-2184747-20261112.gfsave.zip"
+    if real.is_file():
+        members = audit_pack.read_members(real)
+        dirty_src = "真实包 %s" % real.name
+    else:
+        members = {rel: (ctx.server / rel).read_bytes()
+                   for rel in PACK_FILES if (ctx.server / rel).is_file()}
+        dirty_src = "server 真实 l1 现造"
+    members.pop(META_NAME, None)
+    assert L1_PATH in members, "脏包来源里没有 l1：%s" % dirty_src
+
+    dirty_zip = ctx.tmp / "s19" / "dirty.gfsave.zip"
+    dirty_zip.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dirty_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in sorted(members):
+            zf.writestr(name, members[name])
+    rep = audit_pack.audit(dirty_zip)
+    assert not rep["ok"], "脏包竟然审计通过（%s）" % dirty_src
+    assert rep["counts"]["high"] > 0, rep["counts"]
+    cats = {f["category"] for f in rep["findings"] if f["level"] == "high"}
+    assert "private_key" in cats and "credential" in cats, cats
+    locs = {f["location"] for f in rep["findings"] if f["level"] == "high"}
+    # 家具**不再**算私有键（2026-11-18 定案：实例与摆放要继承），所以改验
+    # 一个必然非空的真私有键 + 凭据。
+    assert "l1#furniture_with_user_info" not in locs, \
+        "家具不该再被报成私有键：%s" % sorted(locs)[:12]
+    assert ("l1#battlepass_with_user" in locs
+            or "l1#equip_preset_info" in locs), sorted(locs)[:12]
+    assert "user_info.sign" in locs, sorted(locs)[:12]
+
+    # 净包：同一份 l1 走 sanitize → 用 packer 重打（顺带过 normalize/validate）
+    l1 = json.loads(members[L1_PATH].decode("utf-8"))
+    applied = official.sanitize_for_export(copy.deepcopy(l1))
+    assert applied, "真实 l1 竟然没有可洗的键，用例失去意义"
+
+    srv = ctx.tmp / "s19" / "clean_srv"
+    (srv / "samples").mkdir(parents=True, exist_ok=True)
+    for extra in ("samples/samples.json", "official_item_ids.json"):
+        src = ctx.server / extra
+        if src.is_file():
+            (srv / extra).parent.mkdir(parents=True, exist_ok=True)
+            (srv / extra).write_bytes(src.read_bytes())
+    for rel, data in members.items():
+        if rel == L1_PATH:
+            continue
+        (srv / rel).parent.mkdir(parents=True, exist_ok=True)
+        (srv / rel).write_bytes(data)
+    clean_l1 = copy.deepcopy(l1)
+    official.sanitize_for_export(clean_l1)
+    (srv / L1_PATH).write_text(
+        json.dumps(clean_l1, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8")
+
+    uid = str(clean_l1["user_info"]["id"])
+    clean_zip = ctx.tmp / "s19" / pack_name(uid)
+    meta = packer.build_pack(str(srv), str(clean_zip), "local")
+    assert meta["file_count"] >= 2, meta["file_count"]
+    assert not meta["validate"]["errors"], meta["validate"]["errors"]
+
+    rep2 = audit_pack.audit(clean_zip)
+    assert rep2["ok"], "净包仍有 high：%s" % [
+        (f["location"], f["detail"]) for f in rep2["findings"]
+        if f["level"] == "high"]
+    assert rep2["counts"]["high"] == 0, rep2["counts"]
+    # 家具必须原样保留（件数与 id 序列都不能被砍）
+    with zipfile.ZipFile(clean_zip) as zf:
+        packed = json.loads(zf.read(L1_PATH).decode("utf-8"))
+    assert packed["furniture_with_user_info"] == clean_l1["furniture_with_user_info"], \
+        "净包家具与 sanitize 结果不一致（%d vs %d 行）" % (
+            len(packed.get("furniture_with_user_info") or []),
+            len(clean_l1.get("furniture_with_user_info") or []))
+    assert packed["furniture_id_seq"] == clean_l1["furniture_id_seq"], \
+        (packed.get("furniture_id_seq"), clean_l1.get("furniture_id_seq"))
+    # 好友按用户决定保留 → 只记 info，不算问题
+    assert any(f["category"] == "friends" and f["level"] == "info"
+               for f in rep2["findings"]), rep2["findings"]
+    # 净包必须还能通过常规 verify（不是只过审计）
+    ok, vrep = packer.check_pack(clean_zip, server_dir=str(srv))
+    assert ok, vrep["errors"]
+    assert rep2["uid"] == uid and rep2["name"] == clean_l1["user_info"]["name"], \
+        (rep2["uid"], rep2["name"])
+
+    return ("%s：high %d → 净包 0（info %d），verify PASS"
+            % (dirty_src, rep["counts"]["high"], rep2["counts"]["info"]))
 
 
 def main(argv=None) -> int:

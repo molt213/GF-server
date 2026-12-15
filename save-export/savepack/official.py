@@ -2,7 +2,7 @@
 
 和 live.py 的分工：
   * live.py 拉 4 个**补充**接口（邮件/好友/排行/活动），主体仍靠本地存档；
-  * 本模块拉 Index/index **全量 83 键**，再用内置模板补齐私服专有的 32 键，
+  * 本模块拉 Index/index **全量 83 键**，再用内置模板补齐私服专有的 34 键，
     从零生成一份完整 l1，不需要旁边有私服目录。
 """
 from __future__ import annotations
@@ -227,23 +227,32 @@ def _call_any(session: dict, route: str, payload: str, seq: int, gateway_ip: str
                         % (route, text[:120])) from exc
 
 
-def pull_extra(session: dict, gateway_ip: str) -> dict:
-    """拉 EXTRA_PULLS 里的业务接口，返回 {route: 响应对象}。
+def pull_extra(session: dict, gateway_ip: str) -> tuple:
+    """拉 EXTRA_PULLS 里的业务接口，返回 ({route: 响应对象}, [(route, 原因)])。
 
     单个失败只跳过它自己 —— 这几条都是「有比没有好」的补充数据，
-    不能因为它们失败就整个导出失败。
+    不能因为它们失败就整个导出失败。但失败**不能静默**：原因一并返回，
+    由调用方打印并写进 meta，否则用户永远不知道自己少了哪块数据。
     """
     out = {}
+    failures = []
     uid = str(session.get("uid") or "")
     for i, (route, payload) in enumerate(EXTRA_PULLS):
         body = payload % uid if "%s" in payload else payload
         try:
             obj, _size = _call_any(session, route, body, 4 + i, gateway_ip)
-        except PackError:
+        except PackError as exc:
+            failures.append((route, str(exc) or type(exc).__name__))
+            continue
+        except Exception as exc:  # noqa: BLE001  （网络层异常也要留痕）
+            failures.append((route, "%s: %s" % (type(exc).__name__, exc)))
             continue
         if isinstance(obj, (dict, list)):
             out[route] = obj
-    return out
+        else:
+            failures.append((route, "响应不是对象/数组（%s）"
+                             % type(obj).__name__))
+    return out, failures
 
 
 def derive_local(l1: dict) -> list:
@@ -415,6 +424,239 @@ def merge_extra(l1: dict, responses: dict) -> list:
     return applied
 
 
+# 导出前必须清成空结构的键 → 空值。**键名一个都不能删**：服务端按这些键
+# 读数据，缺键和类型不对都会让请求 500（已逐个验证）：
+#   dorm_build_coin 必须 dict、battlepass_with_user 必须 list、
+#   battlepass_pt_base 必须 dict。
+EXPORT_EMPTY_VALUES = (
+    # 预设/技能槽：里面是 gun_with_user_id / sangvis_with_user_id /
+    # equips.equipN 这类**实例 id**，normalize 只改行级 user_id，碰不到它们。
+    ("equip_preset_info", []),
+    ("sangvis_preset_info", []),
+    ("squad_skill_slot", {}),          # 死键（服务端无消费点）
+    # 灰域 8 键：三个必须一起空（daily_cycle / daily_map_with_user_info /
+    # daily_status_with_user_info 任意一个为空都会让 daily_data._install_run
+    # 重建并清掉 completed_spots）。灰域进度跨号不可迁移 —— spot_id 绑
+    # cycle/map，这是协议限制。
+    ("daily_cycle", {}),
+    ("daily_map_with_user_info", []),
+    ("daily_status_with_user_info", {}),
+    ("daily_map_route_with_user_info", {}),
+    ("daily_point_claimed", {}),
+    ("daily_first_clear", {}),
+    ("daily_exmission_log", []),
+    ("daily_event_state", {}),
+    # 战令
+    ("battlepass_with_user", []),
+    ("battlepass_pt_item", {}),
+    ("battlepass_pt_base", {}),
+    # 兵棋（服务端会补默认 8 人 / 100 票）
+    ("chess_team", {}),
+    ("chess_gasha_acquired", []),
+    ("chess_ticket_daily", {}),
+    # 宿舍（含「复核房A」「复核B313」测试残留）
+    ("dorm_spare_info", {}),
+    ("dorm_build_coin", {}),
+    ("dorm_build_coin_current_room", "1"),
+    # 咖啡店：comic 1-4 / pv 1-2 是导出者的解锁进度
+    ("coffeeshop_unlocked", {}),
+    # 黑卡：与 to_private 的强制清零同口径，这里兜一次底
+    ("blackcard_granted", 0),
+    # ---- 以下是「模板为空、但导出链路会填」的键（见 sanitize docstring 的判据）----
+    # 融合演习胜场：EXTRA_PULLS 拉 Sangvis/duplicateIndex →
+    # to_local_from_responses 写进导出者的 win_counter，服务端
+    # handlers.py:9803 原样下发给导入者。模板里它是 {}，静态看模板看不出污染。
+    ("sangvis_duplicate_win", {}),
+    # 在造项索引：derive_local 从导出者的 develop_act_info /
+    # develop_equip_act_info / develop_fairy_act_info 推算。模板里也是 {}，
+    # 但真实包一旦非空就会把导出者正在造的枪/装备/妖精带过去
+    # （handlers.py:10984 / 14483 等多处消费）。
+    ("_build_pending", {}),
+    ("_equip_build_pending", {}),
+    ("_fairy_build_pending", {}),
+    # ---- 账号级活动/收归进度（2026-11-18 独立复核揪出）----
+    # 这 4 键不在官方 83 键基线里（Index/index 不会带），也不在 EXTRA_PULLS
+    # 的写入路径上 —— 从**官方账号**导出时它们恒等于模板空值。但一旦导出源
+    # 是私服包（或将来 EXTRA_PULLS 加了对应路由），导出者的领奖/抽卡状态就
+    # 会原样落到导入者身上。实测 save-2184747 四键全非空、sanitize 前后
+    # identical，audit 也 exit 0 —— 与 sangvis_duplicate_win 同一类漏洞模式。
+    # 清空后的服务端行为（逐个读过消费点，都是 `or {}` / setdefault，
+    # 不会 500）：
+    #   event_prize_got           → handlers.py:13079 `d.get(...) or {}`，
+    #                               清空 = 所有活动档未领（目标号本该能领）
+    #   event_score_prize_got     → handlers.py:19938 setdefault，防重标记清零
+    #   sangvis_exchange_with_user→ handlers.py:7841 取不到则建 {}，按 end_time
+    #                               判新一期，清空 = 未兑换过
+    #   sangvis_gasha_with_user   → handlers.py:6796 取不到则建 {}，池状态由
+    #                               服务端按 5099/5100 静态表重建，清空 = 重新抽
+    ("event_prize_got", {}),
+    ("event_score_prize_got", {}),
+    ("sangvis_exchange_with_user", {}),
+    ("sangvis_gasha_with_user", {}),
+    # ---- 私服账本键（2026-12-15 键名对齐：当前存档 117 键 = 官方 83 + 模板 34）----
+    # 这两键不在官方 Index/index 的 83 键里，旧模板漏了导致导出包少键：
+    #   quest_progress → 每日/每周任务进度与每周活跃度账本（handlers_impl/quest.py）；
+    #   battle_exp_log → 战斗逐场经验幂等标记（handlers_impl/battle_settle.py）。
+    # 官方号导出时恒空，写空 dict 保持与私服 l1 同键名同类型；若输入曾非空则清空。
+    ("quest_progress", {}),
+    ("battle_exp_log", {}),
+)
+
+# 由导出链路**运行时写入**的键（EXTRA_PULLS / to_local_from_responses /
+# derive_local）。模板里它们本来就是空的，所以静态看模板看不出污染；
+# 但它们必须进 EXPORT_EMPTY_VALUES，否则导出者的数据会被原样带到导入者
+# 那里。这份清单是审计用的事实记录（谁写进来的、服务端哪儿消费），
+# 不参与运行逻辑 —— 清洗动作统一由 EXPORT_EMPTY_VALUES 驱动。
+#
+# 注意 applied 的口径（见 sanitize_for_export docstring）：只记「值真的
+# 变了」的键。这几个键若本来就已经是空的，不会出现在 applied 里 —— 那是
+# 对的，不是漏洗。幂等性正是靠这个口径成立的。
+RUNTIME_INJECTED_KEYS = frozenset({
+    "sangvis_duplicate_win",     # Sangvis/duplicateIndex → 导出者胜场
+    "_build_pending",            # derive_local ← develop_act_info
+    "_equip_build_pending",      # derive_local ← develop_equip_act_info
+    "_fairy_build_pending",      # derive_local ← develop_fairy_act_info
+})
+
+# 导出者账号的凭据样式字段。服务端三处都不读（sign 由 sign_for(openid)
+# 重算、open_id 由 _openid_for(uid) 生成、app_guard_id 全仓库 0 命中），
+# 留着只会把导出者的账号痕迹带进包里。
+EXPORT_CLEARED_CREDENTIALS = ("open_id", "sign", "app_guard_id")
+
+_MISSING = object()
+
+
+def _put(l1: dict, key: str, value, applied: list) -> None:
+    """写入处置值；类型不符就地改正并在 applied 里标出。
+
+    缺键**不补也不记**：这些键里 daily_status_with_user_info 属于官方 83 键，
+    缺了说明上游数据不全 —— 那该由 validate 的 83 键基线检查报错，不能在
+    这里凭空造一个空键把错误盖掉。32 个模板键在 to_private 之后必然存在。
+
+    applied 只记「值真的变了」的键 —— 本来就是空的键不列。这是幂等的
+    前提：同一份输入洗两次，第二次必然返回 []。
+    """
+    before = l1.get(key, _MISSING)
+    if before is _MISSING:
+        return
+    want_type = type(value)
+    if type(before) is not want_type:
+        l1[key] = copy.deepcopy(value)
+        applied.append("%s(类型改正 %s→%s)"
+                       % (key, type(before).__name__, want_type.__name__))
+        return
+    if before != value:
+        l1[key] = copy.deepcopy(value)
+        applied.append(key)
+
+
+def _sanitize_furniture(l1: dict, applied: list) -> int:
+    """家具：保留每一件实例与摆放，只校准 id 序列。
+
+    两张表的语义**不是**一回事（2026-11-18 用真实包实测）：
+      * `furniture_collect_info` 是「种类图鉴」—— 每种 1 行，只有
+        `furniture_id`（某号 889 种）；
+      * `furniture_with_user_info` 是「每一件实例」—— 同款可多件，每行带
+        `dorm` / `x` / `y`（同一号 2980 件，401 个种类有多件，最多 48 件；
+        其中 560 件已摆放在 16 个房间）。
+    所以「按 collect 每种造一行」会把 2980 件砍成 889 件、并把 560 行摆放
+    全部抹成收纳库 —— 有损，不能用。
+
+    正确做法：源里有家具就**原样保留**（这是导出者的真实资产与摆位，导入者
+    要继承的正是它），`furniture_id_seq` 校准成 `max(现有 id)`（实测新包的
+    seq 就恒等于 max(id)，语义是「已用最大 id」，不是「下一个」）。
+    只有源家具为空时才按 collect 兜底生成收纳库行 —— 空表会让
+    `handlers._ensure_furniture`（`handlers.py:541-586`）生成 2544 行默认
+    家具并覆盖 `furniture_collect_info` / `dorm_score_info`，比兜底更糟。
+    """
+    rows = l1.get("furniture_with_user_info")
+    if isinstance(rows, list) and rows:
+        max_id = 0
+        for row in rows:
+            if isinstance(row, dict):
+                try:
+                    max_id = max(max_id, int(row.get("id") or 0))
+                except (TypeError, ValueError):
+                    pass
+        # 取 max(源 seq, max(id))：源 seq 更大说明有家具被删过，保留它可避免
+        # 服务端续编时复用已删除的 id（实测两个真实包的 seq 都恰好 == max(id)）。
+        try:
+            seq = max(int(l1.get("furniture_id_seq") or 0), max_id)
+        except (TypeError, ValueError):
+            seq = max_id
+        if l1.get("furniture_id_seq", _MISSING) != seq:
+            l1["furniture_id_seq"] = seq
+            applied.append("furniture_id_seq(%d，按 max(id) 校准)" % seq)
+        return len(rows)
+
+    # 兜底：源家具为空 → 按 collect 每种一行，收纳库口径
+    collect = l1.get("furniture_collect_info")
+    rows = []
+    if isinstance(collect, list):
+        for row in collect:
+            if not isinstance(row, dict):
+                continue
+            fid = row.get("furniture_id")
+            if fid is None or str(fid) == "":
+                continue
+            rows.append({"dorm": "0", "furniture_id": str(fid),
+                         "id": str(len(rows) + 1), "x": -1, "y": -1})
+    before = l1.get("furniture_with_user_info", _MISSING)
+    if before is _MISSING or before != rows:
+        l1["furniture_with_user_info"] = rows
+        applied.append("furniture_with_user_info(源为空，按 collect 兜底 %d 行)"
+                       % len(rows))
+    seq = len(rows)
+    if l1.get("furniture_id_seq", _MISSING) != seq:
+        l1["furniture_id_seq"] = seq
+        applied.append("furniture_id_seq(%d)" % seq)
+    return len(rows)
+
+
+def sanitize_for_export(l1: dict) -> list:
+    """导出前统一清洗：抹掉**导出者自己的**进度、实例 id、凭据。
+
+    必须在 merge_extra / derive_local **之后**、normalize / validate **之前**：
+      * merge_extra 会把官方补充接口的值写进 l1，derive_local 会写
+        furniture_id_seq / squad_skill_slot，所以清洗要排在它们后面，
+        否则刚洗干净的键又被写回导出者的值；
+      * normalize 只对齐行级 user_id，validate 会按 83 键基线查类型，
+        所以清洗要在它们之前，让校验看到的是最终形态。
+
+    判据：**模板为空不等于导出时为空**。模板只是 to_private 的打底值，
+    凡是之后还会被 EXTRA_PULLS / to_local_from_responses / derive_local
+    写入的键，都必须单独进 EXPORT_EMPTY_VALUES —— 光看模板里是空 {} 会
+    漏掉它们（sangvis_duplicate_win、_build_pending 系列就是这么漏的）。
+    见 RUNTIME_INJECTED_KEYS。
+
+    **例外：家具不清**。`furniture_with_user_info` 是导出者的真实资产与
+    摆位（同款可多件、每行带 dorm/x/y），导入者要继承的正是它；只有源为空
+    时才按 collect 兜底。详见 _sanitize_furniture。
+
+    就地修改 l1，返回被洗的键名列表。**applied 只记「值真的变了」的键**：
+    本来就是空的键不列，所以同一份输入洗两次，第二次恒为 []（幂等）。
+    类型被改正的会带 `(类型改正 a→b)` 后缀。键名一个都不删。
+    """
+    applied = []
+
+    # 1) 家具：实例与摆放原样保留，只校准 id 序列（见 _sanitize_furniture）
+    _sanitize_furniture(l1, applied)
+
+    # 2) 其余键按处置表写空值（写之前校验类型）
+    for key, value in EXPORT_EMPTY_VALUES:
+        _put(l1, key, value, applied)
+
+    # 3) 凭据：只清这三个样式字段，id / user_id / name 原样保留
+    ui = l1.get("user_info")
+    if isinstance(ui, dict):
+        for key in EXPORT_CLEARED_CREDENTIALS:
+            if ui.get(key, _MISSING) != "":
+                ui[key] = ""
+                applied.append("user_info.%s" % key)
+
+    return applied
+
+
 def _as_int(value) -> int:
     try:
         return int(float(value))
@@ -466,7 +708,7 @@ def friends_to_private(obj) -> list:
 
 
 def to_private(official: dict, template: dict) -> dict:
-    """官方 83 键 + 模板 32 键 → 私服 l1。
+    """官方 83 键 + 模板 34 键 → 私服 l1。
 
     两边的键不重叠（官方 83 键全部也存在于私服 l1），这里仍然用
     「模板打底、官方覆盖」的顺序，保证官方值优先。

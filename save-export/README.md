@@ -15,7 +15,7 @@ pktmon 抓登录流量（只留网关 IP:80，一次登录约 18 KB）
   → 用 fresh sign 自己拉 Index/index（83 键），失败则退回抓包里客户端收到的那份
   → 补拉 Friend/list（好友）、Friend/dormInfo（家具）、Battlepass/index、
     Daily/index、Sangvis/duplicateIndex、Chess/index、Dorm/spare_name_list
-  → 合并私服专有的 32 键（同名直搬 3 + 本地推算 5 + 结构转换 6，其余保持模板）
+  → 合并私服专有的 34 键（同名直搬 3 + 本地推算 5 + 结构转换 6，其余保持模板）
   → normalize（身份归一）+ validate（83 键基线）→ 打包
 ```
 
@@ -100,7 +100,7 @@ cd save-export
 python -m savepack.selftest
 ```
 
-17 步，纯离线（合成 pcapng / 造数），覆盖：跨段 HTTP、VLAN、裸 IP、大端、
+21 步，纯离线（合成 pcapng / 造数），覆盖：跨段 HTTP、VLAN、裸 IP、大端、
 重复包、uid 红线、篡改检测、normalize、validate、好友双解、补充键白名单、
 本地推算与结构转换。全过约 2 秒。
 
@@ -126,8 +126,9 @@ python -m savepack.selftest --server /path/to/gfserver/server
 | `savepack/official.py` | 拉 Index/index、补充接口、合并模板、写临时 server 目录 |
 | `savepack/normalize.py` | 身份归一（以 `user_info.id` 为权威改全部行级 `user_id`） |
 | `savepack/validate.py` | 83 键基线校验 |
+| `savepack/audit_pack.py` | 存档包双向审计（残留/敏感/结构检查，可选） |
 | `savepack/packer.py` | gfsave.zip 打包 |
-| `savepack/official_template.json` | 私服专有 32 键的默认值（脱敏示例档） |
+| `savepack/official_template.json` | 私服专有 34 键的默认值（空态模板） |
 | `savepack/official_baseline.json` | 官方 83 键的类型骨架 |
 | `savepack/official_item_ids.json` | STC 道具 id（validate 告警用） |
 
