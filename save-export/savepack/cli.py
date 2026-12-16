@@ -33,13 +33,13 @@ def _save_uid(server_dir):
 def _default_argv():
     """不带任何参数时的默认动作：本地打包，输出到当前目录，文件名自动起。
 
-    目标：用户只要在私服根目录敲 `python -m savepack`，就能拿到一个可以直接
+    目标：用户只要在本地移植根目录敲 `python -m savepack`，就能拿到一个可以直接
     发给手机导入的 zip。
     """
     server = _find_server_dir()
     if server is None:
         raise PackError("找不到服务端目录：当前目录及上层都没有 "
-                        "server/content/player/l1.json。请在私服根目录运行。")
+                        "server/content/player/l1.json。请在本地移植根目录运行。")
     out = Path.cwd() / ("save-%s-%s.gfsave.zip"
                         % (_save_uid(server), time.strftime("%Y%m%d")))
     return ["pack", "--from", "local",
@@ -57,7 +57,7 @@ def _utf8_stdio() -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="savepack",
-        description="GF 私服 A+B 存档打包工具（包格式 save-<uid>-<yyyymmdd>.gfsave.zip）")
+        description="GF服务端 A+B 存档打包工具（包格式 save-<uid>-<yyyymmdd>.gfsave.zip）")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     p_pack = sub.add_parser("pack", help="打存档包")
@@ -149,7 +149,7 @@ def main(argv=None) -> int:
             print("  契约名参考：%s" % pack_name(meta["uid"]))
             print()
             print("下一步：把这个 zip 发到手机（微信 / QQ / 数据线都行），")
-            print("在「GF 私服」App 里点「导入存档」选中它，再点「启动」。")
+            print("在「GF服务端」App 里点「导入存档」选中它，再点「启动」。")
             return 0
 
         if args.cmd == "verify":
