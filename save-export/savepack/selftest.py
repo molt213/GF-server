@@ -42,7 +42,7 @@ from savepack.contract import (  # noqa: E402
     sha256_bytes,
 )
 
-# 自测要拿一份真实的私服 server/ 树当输入（S1/S2/S7 用它验证「真实 l1」路径）。
+# 自测要拿一份真实的本地移植 server/ 树当输入（S1/S2/S7 用它验证「真实 l1」路径）。
 # 用 --server 或 GF_SERVER_DIR 指过去；没有就只跑不依赖它的步骤。
 DEFAULT_SERVER = os.environ.get("GF_SERVER_DIR") or r"D:/claude/gf/gfserver/server"
 
@@ -570,7 +570,7 @@ def s13(ctx: Ctx):
     return "空基线 pack rc=%s（拒绝）" % rc
 
 
-@step("S14 好友列表：Friend/list 明文/信封都能解 + 转私服行")
+@step("S14 好友列表：Friend/list 明文/信封都能解 + 转本地移植行")
 def s14(ctx: Ctx):
     from savepack import envelope, live, official
 
@@ -641,7 +641,7 @@ def s14(ctx: Ctx):
 
 
 # 模板必须是**中性**的：34 键齐全、键名一个不差、类型正确、值全空。
-# 早期模板是私服 l1（uid=1000001）的切片，17 个键带着导出者的进度；
+# 早期模板是本地移植 l1（uid=1000001）的切片，17 个键带着导出者的进度；
 # 这份表就是「模板被重新污染」的哨兵 —— 谁把真实数据塞回去，这里立刻红。
 TEMPLATE_KEY_TYPES = {
     "_build_pending": dict,
@@ -970,7 +970,7 @@ def s18(ctx: Ctx):
     l1["coffeeshop_unlocked"] = {"comic": {"1": 1}}
     l1["blackcard_granted"] = 1
     # 账号级活动/收归进度（2026-11-18 独立复核揪出的 4 键）：从官方账号
-    # 导出时它们恒空，但只要导出源是私服包，导出者的领奖/抽卡状态就会
+    # 导出时它们恒空，但只要导出源是本地移植包，导出者的领奖/抽卡状态就会
     # 原样落到导入者身上 —— 这里造脏值锁住清洗。
     l1["event_prize_got"] = {"90001": [40593, 40594]}
     l1["event_score_prize_got"] = {"-90001:t60": 1}
@@ -978,7 +978,7 @@ def s18(ctx: Ctx):
         "2289": {"count": 2, "end_time": "2026-10-29 10:00:00"}}
     l1["sangvis_gasha_with_user"] = {
         "0": {"area": ["3004"], "content": {"1001": 1}}}
-    # 私服账本键（2026-12-15 补齐到模板 34 键）：导出时同样必须清空。
+    # 本地移植账本键（2026-12-15 补齐到模板 34 键）：导出时同样必须清空。
     l1["quest_progress"] = {
         "day": 1797350400, "week": 1797782400,
         "daily": {"heart_collect": 5}, "weekly": {"win_normal": 16},
@@ -1031,7 +1031,7 @@ def s18(ctx: Ctx):
         # 活动/收归进度：清空 = 目标号全部未领 / 未兑换 / 池子重抽
         "event_prize_got": {}, "event_score_prize_got": {},
         "sangvis_exchange_with_user": {}, "sangvis_gasha_with_user": {},
-        # 私服账本键：清空 = 目标号任务进度归零 / 无经验幂等标记
+        # 本地移植账本键：清空 = 目标号任务进度归零 / 无经验幂等标记
         "quest_progress": {}, "battle_exp_log": {},
     }
     for key, want in expect_empty.items():
