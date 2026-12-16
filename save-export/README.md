@@ -1,6 +1,6 @@
 # 官方账号存档导出（save-export）
 
-把《少女前线》Steam / PC 继承版账号的**当前进度**导出成私服可导入的
+把《少女前线》Steam / PC 继承版账号的**当前进度**导出成本地移植可导入的
 `save-<uid>-<yyyymmdd>.gfsave.zip`。
 
 纯标准库，不依赖任何第三方包。抓包用 Windows 自带的 `pktmon`。
@@ -15,7 +15,7 @@ pktmon 抓登录流量（只留网关 IP:80，一次登录约 18 KB）
   → 用 fresh sign 自己拉 Index/index（83 键），失败则退回抓包里客户端收到的那份
   → 补拉 Friend/list（好友）、Friend/dormInfo（家具）、Battlepass/index、
     Daily/index、Sangvis/duplicateIndex、Chess/index、Dorm/spare_name_list
-  → 合并私服专有的 34 键（同名直搬 3 + 本地推算 5 + 结构转换 6，其余保持模板）
+  → 合并本地移植专有的 34 键（同名直搬 3 + 本地推算 5 + 结构转换 6，其余保持模板）
   → normalize（身份归一）+ validate（83 键基线）→ 打包
 ```
 
@@ -39,7 +39,7 @@ iOS 是 `gfcn-game.ios.…`。**不需要你选服**：抓包只按 TCP 80 端�
 
 ## 放在哪里
 
-**放哪都行** —— 桌面、下载文件夹、U 盘，不需要放进游戏目录。它只做两件事：系统级抓包，和把结果打成 zip。既不读游戏文件，也不依赖私服目录。
+**放哪都行** —— 桌面、下载文件夹、U 盘，不需要放进游戏目录。它只做两件事：系统级抓包，和把结果打成 zip。既不读游戏文件，也不依赖本地移植目录。
 
 唯一的硬要求是**和官方 PC 客户端跑在同一台电脑上** —— 抓的是本机流量。
 
@@ -66,7 +66,7 @@ GF存档导出.exe
 3. 回到控制台按回车。
 4. 产出 `save-<uid>-<yyyymmdd>.gfsave.zip`。
 
-把这个 zip 传到手机，在「GF 私服」App 里点「导入存档」选中它，再点「启动」。
+把这个 zip 传到手机，在「GF服务端」App 里点「导入存档」选中它，再点「启动」。
 
 ## 运行源码
 
@@ -104,7 +104,7 @@ python -m savepack.selftest
 重复包、uid 红线、篡改检测、normalize、validate、好友双解、补充键白名单、
 本地推算与结构转换。全过约 2 秒。
 
-自测要拿一份真实的私服 `server/` 目录当输入（S1/S2/S7 用它验证真实 l1 路径）。
+自测要拿一份真实的本地移植 `server/` 目录当输入（S1/S2/S7 用它验证真实 l1 路径）。
 不在默认位置就用 `--server` 或环境变量指定：
 
 ```bash
@@ -128,7 +128,7 @@ python -m savepack.selftest --server /path/to/gfserver/server
 | `savepack/validate.py` | 83 键基线校验 |
 | `savepack/audit_pack.py` | 存档包双向审计（残留/敏感/结构检查，可选） |
 | `savepack/packer.py` | gfsave.zip 打包 |
-| `savepack/official_template.json` | 私服专有 34 键的默认值（空态模板） |
+| `savepack/official_template.json` | 本地移植专有 34 键的默认值（空态模板） |
 | `savepack/official_baseline.json` | 官方 83 键的类型骨架 |
 | `savepack/official_item_ids.json` | STC 道具 id（validate 告警用） |
 
@@ -136,5 +136,5 @@ python -m savepack.selftest --server /path/to/gfserver/server
 
 - 只读取**自己账号**的数据；好友列表只搬 `Friend/list` 本来就带的字段，
   名片 / 支援梯队不在这个响应里，留空并标 `detail_known=false`。
-- `blackcard_granted` 导出时强制清零，否则导入后私服认为「已送过首登黑卡」。
+- `blackcard_granted` 导出时强制清零，否则导入后本地移植认为「已送过首登黑卡」。
 - 内置模板里的 uid / 昵称是脱敏占位值，`normalize` 会按实际登录 uid 重写。
