@@ -1,9 +1,9 @@
-"""从官方 Index/index 直拉完整玩家数据，转成私服 l1。
+"""从官方 Index/index 直拉完整玩家数据，转成本地移植 l1。
 
 和 live.py 的分工：
   * live.py 拉 4 个**补充**接口（邮件/好友/排行/活动），主体仍靠本地存档；
-  * 本模块拉 Index/index **全量 83 键**，再用内置模板补齐私服专有的 34 键，
-    从零生成一份完整 l1，不需要旁边有私服目录。
+  * 本模块拉 Index/index **全量 83 键**，再用内置模板补齐本地移植专有的 34 键，
+    从零生成一份完整 l1，不需要旁边有本地移植目录。
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def template_path() -> Path:
 
 
 def load_template() -> dict:
-    """内置模板：32 个私服专有键的默认值（内容表照搬，进度类清零）。"""
+    """内置模板：32 个本地移植专有键的默认值（内容表照搬，进度类清零）。"""
     p = template_path()
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
@@ -175,8 +175,8 @@ def pull_friends(session: dict, gateway_ip: str):
     return obj
 
 
-# 官方这几个业务接口的响应里，有些字段名和私服 l1 **完全一致** ——
-# 私服的 handler 就是照官方实抓样本实现的（见 server/handlers.py 里
+# 官方这几个业务接口的响应里，有些字段名和本地移植 l1 **完全一致** ——
+# 本地移植的 handler 就是照官方实抓样本实现的（见 server/handlers.py 里
 # dorm_info / battlepass_index 的注释）。所以拿到就能直接覆盖模板默认值，
 # 不需要任何字段映射。Index/index 的 83 键不含这些，必须单独请求。
 EXTRA_PULLS = (
@@ -256,11 +256,11 @@ def pull_extra(session: dict, gateway_ip: str) -> tuple:
 
 
 def derive_local(l1: dict) -> list:
-    """从官方 83 键**本地推算**私服的内部索引键（不额外请求）。
+    """从官方 83 键**本地推算**本地移植的内部索引键（不额外请求）。
 
-    依据：私服的 `_*_pending` 只是「哪些槽正在建造」的索引，官方
+    依据：本地移植的 `_*_pending` 只是「哪些槽正在建造」的索引，官方
     `develop_*_act_info` 每行本来就带 `build_slot` + 产物 id，语义一一对应。
-    `furniture_id_seq` 同理 = 已用实例 id 的最大值（私服新建时取 max+1）。
+    `furniture_id_seq` 同理 = 已用实例 id 的最大值（本地移植新建时取 max+1）。
     """
     applied = []
 
@@ -331,7 +331,7 @@ def derive_local(l1: dict) -> list:
 
 
 def to_local_from_responses(responses: dict) -> dict:
-    """把**结构不同**的业务响应转成私服 l1 键。
+    """把**结构不同**的业务响应转成本地移植 l1 键。
 
     每条都只做字段搬运/改名，不补默认值 —— 响应里没有的键就不产出，
     让模板值保留。
@@ -477,7 +477,7 @@ EXPORT_EMPTY_VALUES = (
     # ---- 账号级活动/收归进度（2026-11-18 独立复核揪出）----
     # 这 4 键不在官方 83 键基线里（Index/index 不会带），也不在 EXTRA_PULLS
     # 的写入路径上 —— 从**官方账号**导出时它们恒等于模板空值。但一旦导出源
-    # 是私服包（或将来 EXTRA_PULLS 加了对应路由），导出者的领奖/抽卡状态就
+    # 是本地移植包（或将来 EXTRA_PULLS 加了对应路由），导出者的领奖/抽卡状态就
     # 会原样落到导入者身上。实测 save-2184747 四键全非空、sanitize 前后
     # identical，audit 也 exit 0 —— 与 sangvis_duplicate_win 同一类漏洞模式。
     # 清空后的服务端行为（逐个读过消费点，都是 `or {}` / setdefault，
@@ -493,11 +493,11 @@ EXPORT_EMPTY_VALUES = (
     ("event_score_prize_got", {}),
     ("sangvis_exchange_with_user", {}),
     ("sangvis_gasha_with_user", {}),
-    # ---- 私服账本键（2026-12-15 键名对齐：当前存档 117 键 = 官方 83 + 模板 34）----
+    # ---- 本地移植账本键（2026-12-15 键名对齐：当前存档 117 键 = 官方 83 + 模板 34）----
     # 这两键不在官方 Index/index 的 83 键里，旧模板漏了导致导出包少键：
     #   quest_progress → 每日/每周任务进度与每周活跃度账本（handlers_impl/quest.py）；
     #   battle_exp_log → 战斗逐场经验幂等标记（handlers_impl/battle_settle.py）。
-    # 官方号导出时恒空，写空 dict 保持与私服 l1 同键名同类型；若输入曾非空则清空。
+    # 官方号导出时恒空，写空 dict 保持与本地移植 l1 同键名同类型；若输入曾非空则清空。
     ("quest_progress", {}),
     ("battle_exp_log", {}),
 )
@@ -665,7 +665,7 @@ def _as_int(value) -> int:
 
 
 def friends_to_private(obj) -> list:
-    """官方 Friend/list 响应 → 私服 server/data/friends.json 的行数组。
+    """官方 Friend/list 响应 → 本地移植 server/data/friends.json 的行数组。
 
     只搬 Friend/list 本来就带的字段。名片/梯队/妖精详情不在这条响应里，
     留空并标 `detail_known=False` —— 与 round17 的口径一致：不用 0 或
@@ -708,9 +708,9 @@ def friends_to_private(obj) -> list:
 
 
 def to_private(official: dict, template: dict) -> dict:
-    """官方 83 键 + 模板 34 键 → 私服 l1。
+    """官方 83 键 + 模板 34 键 → 本地移植 l1。
 
-    两边的键不重叠（官方 83 键全部也存在于私服 l1），这里仍然用
+    两边的键不重叠（官方 83 键全部也存在于本地移植 l1），这里仍然用
     「模板打底、官方覆盖」的顺序，保证官方值优先。
     """
     out = copy.deepcopy(template)
@@ -721,8 +721,8 @@ def to_private(official: dict, template: dict) -> dict:
         for key in ("id", "name"):
             if key in ui and not isinstance(ui[key], str):
                 ui[key] = str(ui[key])
-    # 黑卡赠送标记：模板是从私服 l1 原样切出来的，值是 1（该号已经领过）。
-    # 导出的包是给「另一个号」用的，必须清零 —— 否则导入后私服看到标记
+    # 黑卡赠送标记：模板是从本地移植 l1 原样切出来的，值是 1（该号已经领过）。
+    # 导出的包是给「另一个号」用的，必须清零 —— 否则导入后本地移植看到标记
     # 已存在，不会再补发首次登录那张黑卡。
     out["blackcard_granted"] = 0
     return out
