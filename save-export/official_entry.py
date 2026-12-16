@@ -1,11 +1,11 @@
-"""官方账号 → 私服存档（PC 端一键导出）。PyInstaller 入口。
+"""官方账号 → 本地移植存档（PC 端一键导出）。PyInstaller 入口。
 
 流程：
   1. 临时把游戏网关域名指到本机，起一个反向代理
   2. 你启动游戏、正常登录 —— 代理截下 getUidPC 的 openid/sid/ticket
   3. 立刻恢复 hosts、关代理；用凭据换 uid/sign
   4. 拉 Index/index 全量（官方 83 键）
-  5. 补私服专有的 34 键 → 转成私服 l1
+  5. 补本地移植专有的 34 键 → 转成本地移植 l1
   6. 打包成 save-<uid>-<日期>.gfsave.zip
 
 全程只读：不调任何写接口，不改游戏文件。
@@ -61,7 +61,7 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
         gateway=None) -> int:
     out_dir = _out_dir()
     print("=" * 52)
-    print("   GF 官方存档导出  →  私服可导入的 gfsave.zip")
+    print("   GF 官方存档导出  →  本地移植可导入的 gfsave.zip")
     print("=" * 52)
     print()
 
@@ -185,7 +185,7 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
                 mail = got
                 print("      邮件: %d 封" % len(got))
 
-        # 官方 83 键之外、私服 l1 需要的补充数据（家具/前线/灰域探查）。
+        # 官方 83 键之外、本地移植 l1 需要的补充数据（家具/前线/灰域探查）。
         # 这些只有单独的业务接口才返回，Index/index 里没有；
         # 拉到就用官方真实值覆盖模板默认值。拉不到的逐条告警 —— 静默跳过
         # 会让用户以为数据是全的。
@@ -211,7 +211,7 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
             print("      游戏内 uid：%s（覆盖 Index/index 的 id %s）"
                   % (session["uid"], ui.get("id")))
             ui["id"] = session["uid"]
-        print("      官方 %d 键 + 私服补 %d 键 = %d 键"
+        print("      官方 %d 键 + 本地移植补 %d 键 = %d 键"
               % (len(index), len(template), len(l1)))
         applied = official.merge_extra(l1, extra)
         if applied:
@@ -253,7 +253,7 @@ def run(from_pcap=None, keep: bool = False, use_filter: bool = True,
     print("完成：%s" % out)
     print("  文件 %s" % _human(out.stat().st_size))
     print()
-    print("把这个 zip 发到手机，在「GF 私服」里点「导入存档」选中它，")
+    print("把这个 zip 发到手机，在「GF服务端」里点「导入存档」选中它，")
     print("再点一次「启动」就生效。")
     return 0
 
