@@ -1,6 +1,6 @@
 """一键打包存档：给「打包存档.bat」用的入口。
 
-在电脑上找到私服服务端的用户数据（server/content/player/l1.json），
+在电脑上找到本地移植服务端的用户数据（server/content/player/l1.json），
 打成可以直接传到手机导入的 save-<uid>-<日期>.gfsave.zip。
 不联网、不连手机、不需要 adb。
 
@@ -21,11 +21,11 @@ from .contract import PACK_FILES, PackError, pack_name
 
 
 def project_root() -> Path:
-    """私服根目录。
+    """本地移植根目录。
 
     - 源码运行：tools/savepack/auto.py → 向上三层
     - 打包成 exe：__file__ 指向 PyInstaller 的临时解压目录，不能用；
-      必须用 exe 自己所在的位置（exe 就放在私服根目录）。
+      必须用 exe 自己所在的位置（exe 就放在本地移植根目录）。
     """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
@@ -35,7 +35,7 @@ def project_root() -> Path:
 def find_server(explicit: str = ""):
     """找服务端数据目录。
 
-    顺序：显式指定 → 脚本所在私服目录（及其上层）→ 当前目录（及其上层）。
+    顺序：显式指定 → 脚本所在本地移植目录（及其上层）→ 当前目录（及其上层）。
     判据只有一个：存在 content/player/l1.json。
     """
     if explicit:
@@ -106,7 +106,7 @@ def main(argv=None) -> int:
         description="一键打包存档：自动找服务端用户数据并打成 gfsave.zip")
     p.add_argument("--server", default="",
                    help="指定服务端数据目录（默认自动找）")
-    p.add_argument("--out-dir", help="输出目录（默认私服根目录）")
+    p.add_argument("--out-dir", help="输出目录（默认本地移植根目录）")
     p.add_argument("--no-open", action="store_true",
                    help="打完不打开资源管理器")
     args = p.parse_args(argv)
@@ -128,9 +128,9 @@ def main(argv=None) -> int:
     if source is None:
         print("没有找到服务端的用户数据（content/player/l1.json）。")
         print()
-        print("这个程序要放在私服目录里用，旁边应该有 server 目录：")
+        print("这个程序要放在本地移植目录里用，旁边应该有 server 目录：")
         print()
-        print("  私服目录\\")
+        print("  本地移植目录\\")
         print("    server\\content\\player\\l1.json      <- 用户数据")
         print("    打包存档.exe                        <- 本程序")
         print()
