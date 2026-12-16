@@ -40,7 +40,7 @@
 （运行时写入：sangvis_duplicate_win / _build_pending / _equip_build_pending /
 _fairy_build_pending；账号级活动/收归进度：event_prize_got /
 event_score_prize_got / sangvis_exchange_with_user / sangvis_gasha_with_user）
-+ 私服账本 2 键（quest_progress / battle_exp_log，2026-12-15）
++ 本地移植账本 2 键（quest_progress / battle_exp_log，2026-12-15）
 = 34 键，与 savepack/official.py 的 EXPORT_EMPTY_VALUES（32 项）
 + 家具两键一致；RUNTIME_INJECTED_KEYS 是运行时写入那 4 键的事实记录。
 本文件刻意不 import savepack：直接 `python tools/savepack/audit_pack.py`
@@ -102,13 +102,13 @@ PRIVATE_KEYS = (
     "_fairy_build_pending",      # derive_local ← develop_fairy_act_info
     # 10) 账号级活动/收归进度（2026-11-18 独立复核揪出）：
     #     不在官方 83 键基线（Index/index 不带）、不在 EXTRA_PULLS 写入路径，
-    #     从官方账号导出时恒空；但只要导出源是私服包，导出者的领奖/抽卡
+    #     从官方账号导出时恒空；但只要导出源是本地移植包，导出者的领奖/抽卡
     #     状态就会原样落到导入者身上。实测 save-2184747 四键全非空。
     "event_prize_got",           # 已领 prizeId（handlers.py:13079 下发）
     "event_score_prize_got",     # 战斗积分奖防重（handlers.py:19938）
     "sangvis_exchange_with_user",  # 内核商店兑换次数（handlers.py:7841）
     "sangvis_gasha_with_user",     # 铁血捕获池状态（handlers.py:6796）
-    # 11) 私服账本键（2026-12-15 补齐到 34 键，与当前存档键集一致）：
+    # 11) 本地移植账本键（2026-12-15 补齐到 34 键，与当前存档键集一致）：
     "quest_progress",            # 任务进度 + 每周活跃度账本
     "battle_exp_log",            # 战斗逐场经验幂等标记
 )
