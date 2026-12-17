@@ -165,8 +165,10 @@
 | 文件 | 包名 | 字节数 | SHA-256 |
 |---|---|---|---|
 | `gf_cn_506_local.apk` | `com.sunborn.girlsfrontline.cn` | 318,403,335 | `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5` |
-| `app-debug.apk` | `com.gfserver.phone.debug` | 358,563,693 | `e61b9e43f009e85755cb0f64d219d3f50c94d4669ba76e3ea4f450f65effb5a4` |
+| `app-debug.apk` | `com.gfserver.phone.debug` | 358,564,671 | `48079ad1c738dad8ae1808020c0c05fdfe90473fc6f94ceedac30cb5de8cc813` |
 | `GFSaveExport.exe` | —（Windows 工具，非 APK） | 9,726,479 | `a2da69ee0c89defdebcb0b254972b10ea793b8d0ebefd14d40b7c905caf38fe9` |
+
+> **2026-12-17 更新**：`app-debug.apk` 修复全新安装 / 重装后拉取并解压 11 GB 资源卷时，客户端卡在最后约 86 MB（或 0.24 MB）反复下载失败、无法进入标题页的问题；覆盖安装后打开「GF服务端」点一次「启动」即可，存档保留、无需重下 11 GB 资源。
 
 `GFSaveExport.exe` 就是「GF存档导出」—— 在电脑上导出官方账号存档用，见[使用教程第 ④ 步](#使用教程)。不用装 Python。
 
