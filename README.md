@@ -165,10 +165,12 @@
 | 文件 | 包名 | 字节数 | SHA-256 |
 |---|---|---|---|
 | `gf_cn_506_local.apk` | `com.sunborn.girlsfrontline.cn` | 318,403,335 | `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5` |
-| `app-debug.apk` | `com.gfserver.phone.debug` | 358,564,671 | `48079ad1c738dad8ae1808020c0c05fdfe90473fc6f94ceedac30cb5de8cc813` |
+| `app-debug.apk` | `com.gfserver.phone.debug` | 359,287,459 | `9b90349be94a508b6483e0d43b8d8e4c34e0e6f4ad8d85420500cb8327407c87` |
 | `GFSaveExport.exe` | —（Windows 工具，非 APK） | 9,726,479 | `a2da69ee0c89defdebcb0b254972b10ea793b8d0ebefd14d40b7c905caf38fe9` |
 
 > **2026-12-17 更新**：`app-debug.apk` 修复全新安装 / 重装后拉取并解压 11 GB 资源卷时，客户端卡在最后约 86 MB（或 0.24 MB）反复下载失败、无法进入标题页的问题；覆盖安装后打开「GF服务端」点一次「启动」即可，存档保留、无需重下 11 GB 资源。
+>
+> **2026-12-17 音频修复**：`app-debug.apk` 同时修复全新安装 / 真机「还是没有声音」的回归 —— 资源清单恢复了全部 986 条音频（角色语音 / 音效 / 活动 BGM）下载条目，服务端在音频包缺失或为旧配方时，会由 `res-v1` 解压出的音频文件自动按确定性配方生成 `.dat`。覆盖安装后打开「GF服务端」点一次「启动」，再开游戏，客户端会从本地服务端补下载约 2.2 GB 音频资源，完成后即有声音；无需重下 11 GB、存档保留。
 
 `GFSaveExport.exe` 就是「GF存档导出」—— 在电脑上导出官方账号存档用，见[使用教程第 ④ 步](#使用教程)。不用装 Python。
 
