@@ -5,7 +5,8 @@
 | 内容 | 位置 |
 |---|---|
 | 游戏资源 —— 11.03 GiB | Release [`res-v1`](#res-v1) |
-| 两个 APK —— 客户端 + 服务端 | Release [`apk-v1`](#apk-v1) |
+| 客户端 APK | Release [`apk-v1`](#apk-v1) |
+| 服务端 APK —— 最新版 | Release [`最新版`](https://github.com/molt213/GF-server/releases/latest) |
 | 存档导出工具 | [`save-export/`](save-export/README.md) |
 
 ---
@@ -23,7 +24,7 @@
 ### ① 装两个 APK
 
 1. 从 [apk-v1](#apk-v1) 下载 `gf_cn_506_local.apk`，装上 —— 这是游戏本体
-2. 再下 `app-debug.apk`，装上 —— 这是服务端
+2. 再从 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载 `app-debug.apk`，装上 —— 这是服务端（v0.2.0 起每个版本单独 Release）
 
 装完桌面会出现两个图标：**少女前线** 和 **GF服务端**。
 
@@ -162,10 +163,15 @@
 
 两个 APK 必须装在**同一台 Android 设备**上 —— 客户端只连 `127.0.0.1`。
 
+> **服务端 APK 已迁走。** v0.2.0 起每个版本单独 Release，服务端 APK 请从
+> [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载
+> （`app-debug.apk`）。`apk-v1` 继续保留**客户端 APK、存档导出工具和历史归档**，
+> 但其中的 `app-debug.apk` 不再替换，仅作历史版本留存。
+
 | 文件 | 包名 | 字节数 | SHA-256 |
 |---|---|---|---|
 | `gf_cn_506_local.apk` | `com.sunborn.girlsfrontline.cn` | 318,403,335 | `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5` |
-| `app-debug.apk` | `com.gfserver.phone.debug` | 359,287,459 | `9b90349be94a508b6483e0d43b8d8e4c34e0e6f4ad8d85420500cb8327407c87` |
+| `app-debug.apk`（历史版，见上方说明） | `com.gfserver.phone.debug` | 359,287,459 | `9b90349be94a508b6483e0d43b8d8e4c34e0e6f4ad8d85420500cb8327407c87` |
 | `GFSaveExport.exe` | —（Windows 工具，非 APK） | 9,726,479 | `a2da69ee0c89defdebcb0b254972b10ea793b8d0ebefd14d40b7c905caf38fe9` |
 
 > **2026-12-17 更新**：`app-debug.apk` 修复全新安装 / 重装后拉取并解压 11 GB 资源卷时，客户端卡在最后约 86 MB（或 0.24 MB）反复下载失败、无法进入标题页的问题；覆盖安装后打开「GF服务端」点一次「启动」即可，存档保留、无需重下 11 GB 资源。
@@ -194,6 +200,14 @@ Chaquopy CPython 3.11。只监听 `127.0.0.1:8080`（HTTP）和 `127.0.0.1:8443`
 > 服务端**没有「新号初始化」逻辑**：`content/player/l1.json` 必须存在，否则 `Index/index` 回 `error:0`，客户端过不了标题画面。这就是要在 APK 里带一份示例档的原因。
 
 APK 里带有 `127.0.0.1:8443` 用的本地服务器证书和私钥（由客户端信任的 CA 签发，仅用于本机回环地址；APK 内**不包含 CA 私钥**），供上面那个客户端 APK 信任 —— **不要拿去用在别的地方**。
+
+### 更新（v0.2.0 起）
+
+管理台新增第 6 个页签「**更新**」：点「检查更新」读取最新 Release 里的 `latest.json`，一键下载 `app-debug.apk`，校验 SHA-256 / 包名 / 签名后再调系统安装器。**覆盖安装保留存档与已下载的资源**；安装完成后请重新打开 **GF服务端** 并点一次「启动」。
+
+- 旧版 `0.1`（versionCode 1）没有内置更新，需要**手动安装一次 v0.2.0**，之后就能直接用「更新」页签。
+- 更新源默认是 [最新 Release](https://github.com/molt213/GF-server/releases/latest)；长按「检查更新」可改源地址与代理，本地 / 内网地址会被拒绝。
+- 公开资源卷 `res-v1` 不随 App 版本变化，不用重下 11 GB。
 
 ### 安装
 
