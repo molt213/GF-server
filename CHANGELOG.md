@@ -1,7 +1,15 @@
 # 更新日志
 
 本文件记录公共库 `molt213/GF-server` 发布物的用户可见改动。
-上次公共发布：2026-11-13；本次更新：2026-12-18。
+上次公共发布：2026-11-13；本次更新：2026-12-19。
+
+---
+
+## 2026-12-19（补记：每版 Release 自带三件套）
+
+- v0.2.0 Release 补齐客户端 APK `gf_cn_506_local.apk` 与存档导出工具 `GFSaveExport.exe`（此前只放了服务端 APK、`latest.json`、`SHA256SUMS.txt`）。
+- 从现在起每个正式 Release 统一自带三样：`app-debug.apk`（服务端 APK）、`gf_cn_506_local.apk`（客户端 APK）、`GFSaveExport.exe`（存档导出工具）；另附 `latest.json`（内置更新清单）与 `SHA256SUMS.txt`（全资产 SHA-256 校验）。
+- `apk-v1` 仍保留历史归档（含旧服务端 APK、同一份客户端 APK 与存档导出工具），不再更新。
 
 ---
 
@@ -19,7 +27,7 @@
 
 ### 发布方式变更
 
-- 从本版起每个版本单独建一个 GitHub Release（本版 tag `v0.2.0`），资产为 `app-debug.apk`、`latest.json`、`SHA256SUMS.txt`。
+- 从本版起每个版本单独建一个 GitHub Release（本版 tag `v0.2.0`），资产为 `app-debug.apk`、`latest.json`、`SHA256SUMS.txt`；2026-12-19 起每个正式 Release 统一另带客户端 APK `gf_cn_506_local.apk` 与存档导出工具 `GFSaveExport.exe`（见上方 2026-12-19 补记）。
 - 旧的 `apk-v1` Release 保留不动，但不再继续替换其中的服务端 APK。
 - 老用户当前是 0.1（versionCode 1），没有内置更新，需要手动安装一次 0.2.0；之后即可直接使用内置更新。
 - **注意**：内置更新只读 `releases/latest/download/latest.json`。在该 Release 发布并上传上述资产之前，`releases/latest` 仍指向 `apk-v1`，点「检查更新」会得到 HTTP 404；发布后即恢复正常。

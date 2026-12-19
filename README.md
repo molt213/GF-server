@@ -4,10 +4,12 @@
 
 | 内容 | 位置 |
 |---|---|
+| 三件套：服务端 APK、客户端 APK、存档导出工具 | Release [`最新版`](https://github.com/molt213/GF-server/releases/latest) |
 | 游戏资源 —— 11.03 GiB | Release [`res-v1`](#res-v1) |
-| 客户端 APK | Release [`apk-v1`](#apk-v1) |
-| 服务端 APK —— 最新版 | Release [`最新版`](https://github.com/molt213/GF-server/releases/latest) |
-| 存档导出工具 | [`save-export/`](save-export/README.md) |
+| 历史归档（含旧服务端 APK） | Release [`apk-v1`](#apk-v1) |
+| 存档导出工具源码 | [`save-export/`](save-export/README.md) |
+
+> 每个正式 Release 都自带三样：`app-debug.apk`（服务端 APK）、`gf_cn_506_local.apk`（客户端 APK）、`GFSaveExport.exe`（存档导出工具），另有 `latest.json`（内置更新清单）与 `SHA256SUMS.txt`（全资产校验）。请直接到 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载。
 
 ---
 
@@ -23,8 +25,8 @@
 
 ### ① 装两个 APK
 
-1. 从 [apk-v1](#apk-v1) 下载 `gf_cn_506_local.apk`，装上 —— 这是游戏本体
-2. 再从 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载 `app-debug.apk`，装上 —— 这是服务端（v0.2.0 起每个版本单独 Release）
+1. 从 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载 `gf_cn_506_local.apk`，装上 —— 这是游戏本体
+2. 再从 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载 `app-debug.apk`，装上 —— 这是服务端（v0.2.0 起每个版本单独 Release，每版都带客户端 APK 与存档导出工具）
 
 装完桌面会出现两个图标：**少女前线** 和 **GF服务端**。
 
@@ -59,7 +61,7 @@
 > **M4 服、iOS 服都能用。** 不用选服务器 —— 工具抓完包会自己从流量里认出
 > 你登的是哪个区，后续请求也跟着用它。
 
-1. 从 [apk-v1](#apk-v1) 下载 `GFSaveExport.exe`（9.3 MB 单文件，不用装 Python）
+1. 从 [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载 `GFSaveExport.exe`（9.3 MB 单文件，不用装 Python）
 2. **右键**它 → **以管理员身份运行**（抓包需要管理员权限）
 3. 按提示打开官方 PC 客户端，登录，进到主界面
 4. 顺手点开一次 **好友** 页 —— 好友列表会一起导出来
@@ -163,16 +165,16 @@
 
 两个 APK 必须装在**同一台 Android 设备**上 —— 客户端只连 `127.0.0.1`。
 
-> **服务端 APK 已迁走。** v0.2.0 起每个版本单独 Release，服务端 APK 请从
-> [最新 Release](https://github.com/molt213/GF-server/releases/latest) 下载
-> （`app-debug.apk`）。`apk-v1` 继续保留**客户端 APK、存档导出工具和历史归档**，
-> 但其中的 `app-debug.apk` 不再替换，仅作历史版本留存。
+> **三件套已随每版 Release 分发。** v0.2.0 起每个正式 Release 都自带服务端 APK
+> （`app-debug.apk`）、客户端 APK（`gf_cn_506_local.apk`）与存档导出工具
+> （`GFSaveExport.exe`），请从 [最新 Release](https://github.com/molt213/GF-server/releases/latest)
+> 下载。`apk-v1` 继续保留**客户端 APK、存档导出工具和历史服务端 APK**，但不再更新。
 
 | 文件 | 包名 | 字节数 | SHA-256 |
 |---|---|---|---|
 | `gf_cn_506_local.apk` | `com.sunborn.girlsfrontline.cn` | 318,403,335 | `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5` |
 | `app-debug.apk`（历史版，见上方说明） | `com.gfserver.phone.debug` | 359,287,459 | `9b90349be94a508b6483e0d43b8d8e4c34e0e6f4ad8d85420500cb8327407c87` |
-| `GFSaveExport.exe` | —（Windows 工具，非 APK） | 9,726,479 | `a2da69ee0c89defdebcb0b254972b10ea793b8d0ebefd14d40b7c905caf38fe9` |
+| `GFSaveExport.exe` | —（Windows 工具，非 APK） | 9,700,235 | `bc66820d5caade0ebb78eb8173982cbcfac8b794e6853443ceb88aac9be05a04` |
 
 > **2026-12-17 更新**：`app-debug.apk` 修复全新安装 / 重装后拉取并解压 11 GB 资源卷时，客户端卡在最后约 86 MB（或 0.24 MB）反复下载失败、无法进入标题页的问题；覆盖安装后打开「GF服务端」点一次「启动」即可，存档保留、无需重下 11 GB 资源。
 >
@@ -207,6 +209,7 @@ APK 里带有 `127.0.0.1:8443` 用的本地服务器证书和私钥（由客户�
 
 - 旧版 `0.1`（versionCode 1）没有内置更新，需要**手动安装一次 v0.2.0**，之后就能直接用「更新」页签。
 - 更新源默认是 [最新 Release](https://github.com/molt213/GF-server/releases/latest)；长按「检查更新」可改源地址与代理，本地 / 内网地址会被拒绝。
+- 每个正式 Release 自带三样：`app-debug.apk`、`gf_cn_506_local.apk`、`GFSaveExport.exe`，外加 `latest.json` 与 `SHA256SUMS.txt`。
 - 公开资源卷 `res-v1` 不随 App 版本变化，不用重下 11 GB。
 
 ### 安装
