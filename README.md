@@ -25,6 +25,8 @@
 
 `latest.json` 的 `size`/`sha256` 指向上面这个 `app-debug.apk`；`SHA256SUMS.txt` 为 4 行（三件套 + `latest.json`），逐行 `<sha256>  <文件名>`。
 
+> **只从本仓库 Releases 下载。** 服务端 APK 的签名证书 SHA-256 固定为 `fe353c5114c660e109791bb7bac4a8091cdc65e59a0a03ec298875e9e8a86dcb`；下载后可用 `apksigner verify --print-certs app-debug.apk` 核对。签名不一致的包不是本仓库发布的官方包，建议不要安装。
+
 ### 本次改动
 
 - 合并 PR #2：活动控制、采购主题与概率、登录背景、VA-11 联动、新号主线、装备与情报点、四资源自然恢复、许愿建造、黑卡 10:1 抵扣，以及管理台写接口防护等修正。
