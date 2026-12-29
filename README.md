@@ -348,7 +348,7 @@ mihomo / Clash Meta 改完重载配置；或者把 DNS 模式从 `fake-ip` 换�
 
 ## 鸣谢
 
-感谢群友“EMANON”对本项目的贡献，以及感谢群友“云和天空”对我在使用AI上的支持。
+感谢群友“EMANON”（github id：sanhuaz）对本项目的贡献，以及感谢群友“云和天空”对我在使用AI上的支持。
 
 ---
 
