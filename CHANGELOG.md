@@ -1,20 +1,26 @@
 # 更新日志
 
 本文件记录公共库 `molt213/GF-server` 发布物的用户可见改动。
-上次公共发布：2026-12-19（v0.2.1）；本次更新：2026-12-29（v0.2.2）。
+上次公共发布：2026-12-19（v0.2.1）；2026-12-29 发布 v0.2.2；2026-12-30 热修修订：恢复 fake-ip 兼容并替换 v0.2.2 Release 资产（同 versionCode 4）。
 
 ---
+
+## 2026-12-30 v0.2.2 热修（恢复 fake-ip 兼容，修复 VPN/TUN 下检查更新失败）
+
+- 修复 v0.2.2 合并时删除 v0.2.1 fake-ip 兼容导致的回归：手机 VPN（Clash / mihomo 等 TUN fake-ip 模式）下 `github.com` 解析到 `198.18.0.0/15` 时，检查更新报「拒绝环回/私有/保留地址」。现恢复为仅对域名解析到 fake-ip 池（`198.18.0.0/15`、`fdfe:dcba:9876::/48`）放行且只连接 fake-ip 地址；IP 字面量与真实私有/环回/保留地址仍一律拒绝。
+- 同 versionCode 4 / versionName 0.2.2 重建并替换 v0.2.2 Release 的 `app-debug.apk`、`latest.json`、`SHA256SUMS.txt`；签名证书不变（`fe353c51…`）。旧版 0.2.2（APK SHA-256 `57981870…`）请重新下载覆盖安装。
+- 修复验证：`tools/verify_resource_manifest.py --candidate-v022` 75 PASS / 0 FAIL；`tools/verify_self_update.py` 25 PASS / 0 FAIL；相关进程内回归（fake-ip 放行、字面量拒绝、混入私有地址只连 fake-ip）通过。
 
 ## 2026-12-29 v0.2.2（全新安装默认新号与双档切换、190330 清单与合并后修复）
 
 ### Release v0.2.2
 
 - 正式 Release `v0.2.2` 自带三件套 + `latest.json` + `SHA256SUMS.txt` 共 5 个资产：
-  - `app-debug.apk`（服务端 APK，版本 0.2.2 / versionCode 4）：374,626,787 字节，SHA-256 `57981870a1adf9b3fc45ec47f2d024f45f0b60474e738da9b99e9dca8bcae858`；
+  - `app-debug.apk`（服务端 APK，版本 0.2.2 / versionCode 4）：374,626,787 字节，SHA-256 `edb33f34a2cbe774fae3a47a35147a917ec5ff1e278efeff8c7dcda5c1b5a242`；
   - `gf_cn_506_local.apk`（客户端 APK）：318,403,335 字节，SHA-256 `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5`；
   - `GFSaveExport.exe`（存档导出工具）：9,700,235 字节，SHA-256 `bc66820d5caade0ebb78eb8173982cbcfac8b794e6853443ceb88aac9be05a04`；
-  - `latest.json`（内置更新清单，指向 `app-debug.apk`）：869 字节，SHA-256 `1d6b1a4537d421c92c442225d0f817709490c05c100f377687da419410e48ff4`；
-  - `SHA256SUMS.txt`（4 行，覆盖三件套 + `latest.json`）：327 字节，SHA-256 `9a9691309c7ab0a4d828fbc65793c4c27f0a9b556467e1c38310df231460bf2f`。
+  - `latest.json`（内置更新清单，指向 `app-debug.apk`）：1107 字节，SHA-256 `2bdf8d8c21d110abecfca0ef32c422863da22ea4546307e4907bbaf404b07801`；
+  - `SHA256SUMS.txt`（4 行，覆盖三件套 + `latest.json`）：327 字节，SHA-256 `2c81a55e5f0592be84ae8b83e2b1b254337851dc5f3f8357c128ded15f31e898`。
 - 服务端 APK 签名证书 SHA-256 固定为 `fe353c5114c660e109791bb7bac4a8091cdc65e59a0a03ec298875e9e8a86dcb`，可用 `apksigner verify --print-certs app-debug.apk` 核对。
 
 ### 服务端 APK（`app-debug.apk`，版本 0.2.2 / versionCode 4）
