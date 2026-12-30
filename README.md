@@ -339,6 +339,14 @@ dns:
 
 mihomo / Clash Meta 改完重载配置；或者把 DNS 模式从 `fake-ip` 换成 `redir-host`。
 
+## BUG反馈
+
+Bug反馈共享表格
+
+https://docs.qq.com/sheet/DSHpkdHRpS1RaSWdI?tab=000001
+
+如有bug，请提交issue或填写反馈表格
+
 ---
 
 ## 范围
