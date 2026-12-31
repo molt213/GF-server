@@ -1,7 +1,44 @@
 # 更新日志
 
 本文件记录公共库 `molt213/GF-server` 发布物的用户可见改动。
-上次公共发布：2026-12-19（v0.2.1）；2026-12-29 发布 v0.2.2；2026-12-30 热修修订：恢复 fake-ip 兼容并替换 v0.2.2 Release 资产（同 versionCode 4）。
+上次公共发布：2026-12-29（v0.2.2；2026-12-30 热修修订：恢复 fake-ip 兼容并替换 v0.2.2 Release 资产，同 versionCode 4）。本次更新：2026-12-31（v0.2.3 / versionCode 5）。
+
+---
+
+## 2026-12-31 v0.2.3（MD3 UI 第二轮、外部审查 8 项修复与 PR #3 Lua 热修回灌 190331）
+
+### Release v0.2.3
+
+- 正式 Release `v0.2.3` 自带三件套 + `latest.json` + `SHA256SUMS.txt` 共 5 个资产：
+  - `app-debug.apk`（服务端 APK，版本 0.2.3 / versionCode 5）：374,688,008 字节，SHA-256 `d1bd5052534b0507398252faa80a36632c4088164459ecf9dca01d9f8658043d`；
+  - `gf_cn_506_local.apk`（客户端 APK）：318,403,335 字节，SHA-256 `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5`；
+  - `GFSaveExport.exe`（存档导出工具）：9,700,235 字节，SHA-256 `bc66820d5caade0ebb78eb8173982cbcfac8b794e6853443ceb88aac9be05a04`；
+  - `latest.json`（内置更新清单，指向 `app-debug.apk`）：852 字节，SHA-256 `aceb9e4cd16369308bc04f31deee8a9492b90b6ccc3dc985b00f0d6b317e30f7`；
+  - `SHA256SUMS.txt`（4 行，覆盖三件套 + `latest.json`）：327 字节，SHA-256 `e3d894d2a2a55b4a67181e5a5d3b535b7948b29f196e0e755fe138d884849387`。
+- 服务端 APK 签名证书 SHA-256 固定为 `fe353c5114c660e109791bb7bac4a8091cdc65e59a0a03ec298875e9e8a86dcb`，可用 `apksigner verify --print-certs app-debug.apk` 核对。
+
+### 服务端 APK（`app-debug.apk`，版本 0.2.3 / versionCode 5）
+
+本次重点：服务端界面 MD3 统一 UI 第二轮；修复外部审查确认的 8 项服务端问题；把 PR #3 客户端 Lua 热修真正合入活跃 `asset_textlpatch.ab` 并升级资源清单到 190331；继续包含 2026-12-30 fake-ip 兼容热修。
+
+- **MD3 统一 UI 第二轮**（提交 `5f62602`）：服务端界面三栏底部导航、快捷设置页（「采购设置」「活动控制」「登录背景」三行 MD3 设置项）与管理台复用；只改界面，不涉及服务端业务逻辑、资源与存档数据。
+- **外部审查确认的 8 项服务端修复**（提交 `ad1262d`）：任务领奖账本与主档原子化（主档写入失败不再留下已领取账本记录）；新号 `user_game_setting` 为 `null` 时 `Index/gameSetting` 归一为 `{}` 不再抛 `TypeError`；过期普通邮件与全服邮件（含 type 10 主线邮件）不再展示、不可领取；`savepack` 三端清单与 `meta.json` 契约对齐（缺 `meta.json` 的旧包按兼容入口读取并标记 `legacy_no_meta`）；管理台导出在写入排空快照内读取契约文件字节与 `uid`；铁血芯片快速开发 / 完成在钻石不足时整单拒绝、足额按应付价扣钻；制服购买正确解析 `mall_ids` 与既有旧字段多件/多种形状（仍不接受 `itemId`）并整单事务扣钻发放、失败零变动；路由审计同时扫描入口与 `handlers_impl/*.py`，缺客户端静态表时提示「客户端覆盖率未验证」且不覆盖默认 `docs`。另有复核测试隔离修复（合成 server 副本 + 隔离子进程 + audit hook 断言，不再 import 真实 `gfserver` 或访问真实存档）。
+- **PR #3 客户端 Lua 热修回灌活跃 `asset_textlpatch.ab`**（提交 `c9b7e66`）：把此前仅存于仓库源文件与原始 190318 增量包的 Lua 热修真正合入活跃 `asset_textlpatch.ab`，清单 `ResConfigLocal.resVison` 由 **190330** 升到 **190331**。`3060/ConnectionController` 整文件替换（24,171 字节，19 个 hook 入口：白天敌方合围补色、送礼刷新、人形同步、教学跳过与教学同步、回归 PV 降级、副官问候、战斗返回教学 BGM、普通自律计时任务载入、主线任务进度 `gf_story_rows`、各池兑换币镜像与重连清理等）；`3010/GunData`（21,582 字节，8 个 hook 入口：仓库大破立绘预览与伤害显示等）；其余 618 个 TextAsset、620 个容器映射、986 项音频清单、挂载与 17624 字节尾部不变。PR #3 汇总口径 29 个 hook，按方法级入口逐项核对为 27 个（`ConnectionController` 19 + `GunData` 8）。活跃 `asset_textlpatch.ab` 1,317,611 字节，SHA-256 `6e2f0cd2d15c7e0a98a52ba848b59f2f5938c6c453e186ab359e6184694544a2`；清单 `ResConfigLocal` 3,712,056 字节，SHA-256 `58cfb4f857abd79555312008d4e58d4504f59e1743f131aee2a220520f91d451`。
+- **2026-12-30 fake-ip 兼容热修（已包含）**：手机 VPN（Clash / mihomo 等 TUN fake-ip 模式）下 `github.com` 解析到 `198.18.0.0/15` 时检查更新不再报「拒绝环回/私有/保留地址」；仅对域名解析到 fake-ip 池（`198.18.0.0/15`、`fdfe:dcba:9876::/48`）放行且只连接 fake-ip 地址，IP 字面量与真实私有/环回/保留地址仍一律拒绝。
+
+### 资源边界与升级下载范围
+
+- **资源边界**：资源基线 **190331**；相对 190330 仅活跃 `asset_textlpatch.ab` 一份 Lua 热修包变化（其余 618 个 TextAsset、620 个容器映射、986 项音频清单、挂载与 17624 字节尾部不变）。本版**不新增外部资源包**，`res-v1` 不重打；PR #3 增量资源中的非 Lua 部分（如 `resource_avglanguage` 等旧 190318 bundle）未整体替换，活跃基线仍沿用 190330 对应资源。
+- **从 v0.2.2 升级**：更新服务端不需要重新拉取资源；首次进游戏约需补下 **1.3 MB** 的 `asset_textlpatch` 包（1,317,611 字节），**无需重下 11 GB 基础资源，也无需重下约 4.6 GB 音频**。
+- **从 v0.2.1 或更早版本升级**：仍需按 v0.2.2 与 v0.2.1 说明补齐 190307 与约 4.6 GB 音频；另行追加的外置增量按需补齐。
+- 覆盖安装 `app-debug.apk` 后打开「GF服务端」点一次「启动」让代码包与证书生效；首次进客户端会因清单 190330 → 190331 补下约 1.3 MB 的 `asset_textlpatch` 包，属正常现象；覆盖安装保留存档与已下载的基础资源、增量包与音频缓存。
+
+### 验证范围披露
+
+- **机器门**：全部通过——`compile=ok; release_source=0; build_output=0; review_contract=0; pr3_compat=0; savepack=ok; resource_manifest=0; self_update=0; apk_inspect=ok`。
+- **回归与历史门**：回归门 311 通过 / 0 失败 / 共 311（exit=0）；固定历史门 `Historical failures=6`（exit=1），与既有 6 项基线持平，**不称历史门通过**。
+- **MuMu 实机（2026-12-31，Android 15，服务端 App `com.gfserver.phone.debug`）**：未清数据、未卸载，完成覆盖安装与 190331 热更补下（弹窗提示资源大小 1.26 MB，下载至 100%；客户端清单变为 `58cfb4f8…` / 3,712,056 字节，`asset_textlpatch.ab` 变为 `6e2f0cd2…` / 1,317,611 字节；服务端日志 `GET android3060/…asset_textlpatch.ab` → `200 (1317611B)`，窗口内 4xx/5xx 为 0，logcat 无 SSL/证书/校验失败），进入主界面；二次冷启等待 60 秒无更新弹窗、`android3060/*.ab` GET = 0，点击开始后直接进入标题界面「游戏开始」。
+- **未覆盖 / 未逐项验证**：未逐项实机点验 PR #3 全部 Lua hook（按方法级入口计 27 个：`ConnectionController` 19 + `GunData` 8），设备侧仅确认新包加载日志；未做清空数据后的全新安装；覆盖安装步骤的 `base.apk` 摘要比对未在回填材料中提供；白天敌方合围补色、送礼刷新、人形同步、教学跳过、回归 PV 降级、副官问候、战斗返回教学 BGM、仓库大破立绘预览等 hook 的设备侧表现未逐项验证；音频、基础资源与增量资源的设备侧下载范围未在本版重新验收。
 
 ---
 
