@@ -1,7 +1,7 @@
 # 更新日志
 
 本文件记录公共库 `molt213/GF-server` 发布物的用户可见改动。
-上次公共发布：2026-12-31（v0.2.3 / versionCode 5）。本次更新：2026-12-31（v0.2.4 / versionCode 6）。
+上次公共发布：2026-12-31（v0.2.3 / versionCode 5）。本次更新：2026-12-31（v0.2.4 / versionCode 6）；2027-01-01 发布同版本号热更包（见下方「2027-01-01 热更」）。
 
 ---
 
@@ -10,11 +10,11 @@
 ### Release v0.2.4
 
 - 正式 Release `v0.2.4` 自带三件套 + `latest.json` + `SHA256SUMS.txt` 共 5 个资产：
-  - `app-debug.apk`（服务端 APK，版本 0.2.4 / versionCode 6）：376,423,264 字节，SHA-256 `f2d6d3382a3a3038c766847d05522245bf2439aa21d8782554390aadb1719d45`；
+  - `app-debug.apk`（服务端 APK，版本 0.2.4 / versionCode 6；2027-01-01 热更包）：376,424,680 字节，SHA-256 `2807689550a3a59c06927d928fd1b86dda799ccc77edf579b436ff4a385cb807`；
   - `gf_cn_506_local.apk`（客户端 APK）：318,403,335 字节，SHA-256 `c973de25ecd40a7b46b73784c3d9d04db84ecc982676985dc3ce04a1344ecfd5`；
   - `GFSaveExport.exe`（存档导出工具）：9,700,235 字节，SHA-256 `bc66820d5caade0ebb78eb8173982cbcfac8b794e6853443ceb88aac9be05a04`；
-  - `latest.json`（内置更新清单，指向 `app-debug.apk`）：906 字节，SHA-256 `d7d8b61fefd2b118b82045ca96ea6892342856ec9061c26809f84f1601dd45f6`；
-  - `SHA256SUMS.txt`（4 行，覆盖三件套 + `latest.json`）：327 字节，SHA-256 `bb330336f32cff7806896c89db96ae08b9a530145276288a63f5a672d3d1a56b`。
+  - `latest.json`（内置更新清单，指向 `app-debug.apk`）：1,194 字节，SHA-256 `63237798642bd15c89ce47a06ac5f85c248ba9d84921b94d2eb3cac666149c12`；
+  - `SHA256SUMS.txt`（4 行，覆盖三件套 + `latest.json`）：327 字节，SHA-256 `cc4d007843182cb0706828a8f11f05f7ce646f50fd98fdd35489ede8b19c61c9`。
 - 服务端 APK 签名证书 SHA-256 固定为 `fe353c5114c660e109791bb7bac4a8091cdc65e59a0a03ec298875e9e8a86dcb`，可用 `apksigner verify --print-certs app-debug.apk` 核对。
 
 ### 服务端 APK（`app-debug.apk`，版本 0.2.4 / versionCode 6）
@@ -26,6 +26,13 @@
 - **升级兼容：历史遗留账本键**：PR #5 的 `state.validate_account_files` 原先要求两本 uid 分键账本（`content/player/mission_reward_ledger.json`、`data/daily_quest_state.json`）顶层所有十进制键都等于主档 `user_info.id`，导致历史上切换过账号、存在旧号遗留键的设备覆盖升级后服务端启动即失败（`AccountFormatError: data/daily_quest_state.json 账本归属与主档不一致`）。现改为仅当存在其他 uid 十进制键且当前玩家键缺失时才拒绝；当前玩家键存在时容忍历史遗留键，不改写玩家账本（每日任务与活动奖励账本只按当前玩家键读写并保留其他键）；不弱化混装 / 换档不干净拒绝。回归门新增 `t_account_ledger_legacy_keys`。
 - **活跃 Lua 热修与资源 190333**：按 PR #5 合入的 Lua 源重建活跃 `asset_textlpatch.ab`（1,567,674 字节，SHA-256 `fce353414b5a79266b2ceab61be207d62772e1115864816e1abe7cd527b6d3c7`）与清单 `ResConfigLocal`（3,712,551 字节，SHA-256 `fe27ca01991ec8cadeff46f8a0ef3eb0a3298035ee5ca3d1f1e71a6c922d4a30`）至 `resVison=190333`：新增图鉴脚本 `3060/IllustratedBookData`（559,715 B）与 `3060/IllustratedBook506`（44,996 B），更新 `3010/AppstoreLog`、`3010/PassBuyPassBoxController`、`3020/CommonCombatSettlementController`、`3060/CommonAudioController`、`3070/WebCameraManager`、`collaboration/Va11/CafeGunMemoirListController`、`3060/ConnectionController`、`3010/GunData` 等，`PatchList` 同步挂载结算与两项图鉴脚本并移除旧 AVGPic 挂载 1 处；活跃 Lua 脚本 52 项，音频清单 987 行。补回 `capture0.usm` 音频清单项（`.dat` 15,499,434 B），修复收归十连定向轰炸演出卡死（该修复已在 190332 基线中，本版 190333 继续包含）。
 - **首充 6 元档两图**：补齐 PR #5 离线模拟首充档页面所需 `recharge_20180330.png`（502×220，126,208 B）与 `934d99ca5ea269c0_draw_210630001.png`（1423×928，1,126,590 B），采用官方 CDN 现有版本（与 PR #5 作者验证版本尺寸比例不同）；两图随 `server.zip` 交付（不进 `CODE_EXTRA`，仍 24 项，不新增外置资源包），覆盖升级时由 `Payload.ensureRechargeArt` 从新版 APK 内 `server.zip` 原子补装，服务端启动时由 `event_control.ensure_recharge_art` 校验并生成带摘要前缀的新 URL 文件、迁移 `catchdata`，不覆盖有效原件、不碰玩家数据。本版 MuMu 实机未找到「首充奖励」入口，首充页面 UI 适配未在实机验证。
+
+### 2027-01-01 热更（版本号不变，替换 `app-debug.apk` / `latest.json` / `SHA256SUMS.txt`）
+
+- **修复「快捷设置」页三个入口无法加载**：部分手机打开「快捷设置」页显示 `快捷设置加载失败：采购设置：'LinearLayout' object has no attribute 'setText'`，采购设置 / 活动控制 / 登录背景三行都挂不上，导致未启动服务端时改不了采购设置。原因是 `server/local_ui.py` 刷新入口行文案时，在行内查不到标题控件就退回旧版悬浮按钮逻辑，对容器控件（`LinearLayout`）调用了 `setText`。本次改为：生成入口行时直接持有标题 / 副标题控件引用并缓存，刷新文案优先用引用；查找控件改为纯 Python 侧按 tag 遍历、用字符串比较，不再依赖 Java `findViewWithTag` 的相等判断；仅当控件确为 `TextView` 时才走旧版文案分支。同时修正错误提示行文案变量的定义顺序（二次进入页面时旧错误行不更新的问题）。
+- **升级方式**：已装 v0.2.4 的用户打开「GF服务端」→ 管理台 → 更新 → 点「检查更新」即可收到（版本号仍为 0.2.4 / versionCode 6，更新器按安装包 SHA-256 识别新包）；也可从 Release 页直接下载 `app-debug.apk` 覆盖安装。覆盖安装保留存档与已下载资源，装后请点一次「启动」。
+- **范围**：仅替换服务端 APK 与随之变化的 `latest.json`、`SHA256SUMS.txt`；客户端 APK、存档导出工具、资源清单（仍为 190333）与 res-v1 均未变，不需要重新拉取资源。
+- **验证范围（如实披露）**：本热更为先上线后补验的小范围替换，未重跑完整发布机器门与回归门。已做：离线契约测试 `tools/test_quick_settings_ui.py` 10 项、资源清单门禁 76 项通过；发布资产校验 `verify_release_assets.py --tag v0.2.4` 6 PASS / 0 FAIL；线上回读——模拟已装旧 v0.2.4 包（SHA-256 `f2d6d338…`）检查更新返回 `updateAvailable=true` 且指向新包，已装热更包返回 `updateAvailable=false`；MuMu（Android 15）覆盖安装后「先进快捷设置页」与「先启动服务端再进快捷设置页」两种顺序三行均正常显示，修改采购概率保存后行文案即时刷新。未做：触发原问题的用户机型复现验证（MuMu 两种顺序均未复现原问题，本修复为防御性写法）、PR #5 功能逐项实机点验。如升级后「快捷设置」仍报错，请附 App 首页日志反馈。
 
 ### 资源边界与升级下载范围
 
