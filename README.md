@@ -361,6 +361,14 @@ https://docs.qq.com/sheet/DSHpkdHRpS1RaSWdI?tab=000001
 
 ---
 
+## 许可协议
+
+本仓库中由本项目作者原创的服务端代码、工具与脚本、文档按 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权（仅限非商业用途）。
+
+《少女前线》游戏相关的美术、音频、文本、商标等素材与第三方组件的权利归原权利人所有，不在本许可协议范围内。
+
+---
+
 ## 鸣谢
 
 感谢群友“EMANON”（github id：sanhuaz）对本项目的贡献，以及感谢群友“云和天空”对我在使用AI上的支持。
